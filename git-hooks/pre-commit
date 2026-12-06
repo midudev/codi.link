@@ -10,7 +10,7 @@ linter_exit_code=0
 staged_js_files=$(git diff --cached --diff-filter=d --name-only | grep -E '\.(js|jsx)$')
 
 if [ -n "$staged_js_files" ]; then
-  bunx eslint $staged_js_files --quiet --fix
+  bunx oxlint --quiet --fix $staged_js_files
   linter_exit_code=$?
   git add -f $staged_js_files
 fi

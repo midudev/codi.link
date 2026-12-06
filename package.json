@@ -9,7 +9,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "lint": "eslint .",
+    "lint": "oxlint",
     "electron:dev": "bun electron/dev.js",
     "electron:build": "vite build && electron-builder --publish never",
     "electron:build:mac": "vite build && electron-builder --mac --publish never",
@@ -17,14 +17,13 @@
     "electron:build:linux": "vite build && electron-builder --linux --publish never",
     "phoenix": "rm -rf ./node_modules && bun install",
     "postinstall": "git config core.hooksPath ./git-hooks",
-    "serve": "vite preview"
+    "serve": "vite preview",
+    "format": "bun fmt"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "electron": "45.3.1",
     "electron-builder": "26.18.0",
-    "eslint": "10.14.0",
-    "globals": "17.14.0",
+    "oxlint": "1.96.0",
     "postcss": "8.5.32",
     "postcss-nesting": "14.0.3",
     "vite": "8.3.8"
@@ -65,11 +64,17 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ]
     },
@@ -78,7 +83,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -98,11 +105,15 @@
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "deb",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
