@@ -6,7 +6,8 @@ import { getState, subscribe } from './state.js'
 import setGridLayout from './grid.js'
 import setTheme from './theme.js'
 import setLanguage from './language.js'
-import { getHistoryState, subscribeHistory, setHistory } from './history.js'
+import { getHistoryState, subscribeHistory } from './history-store.js'
+import { languageForPath } from './locales.js'
 import { decodeCodeFromPath } from './utils/url.js'
 import { getLayoutType, resolveLayoutType } from './utils/layout.js'
 import { setUrlSync } from './url-sync.js'
@@ -22,7 +23,7 @@ if (navigator.userAgent.includes('Electron')) {
   document.documentElement.dataset.shell = 'electron'
 }
 
-const { layout: currentLayout, theme, language, saveLocalstorage } = getState()
+const { layout: currentLayout, theme, language, saveLocalstorage, lineNumbers, minimap } = getState()
 const { history } = getHistoryState()
 
 setGridLayout(currentLayout)
@@ -33,18 +34,12 @@ const iframe = $('iframe')
 const $runJavascriptOnChangeCheckbox = $("input[name='runJavascriptOnChange']")
 const editorElements = $$('#editor .editor')
 
-let { pathname } = window.location
-
-if (pathname === '/' && saveLocalstorage === true && history.current) {
-  const hashedCode = history.items.find(item => item.id === history.current).value
-  window.history.replaceState(null, null, `/${hashedCode}`)
-  pathname = window.location.pathname
-}
-
-const VALUES = decodeCodeFromPath(pathname)
-
-const initialLayoutType = resolveLayoutType(currentLayout)
-const shouldCreateAllEditors = initialLayoutType !== 'tabs'
+const { pathname } = window.location
+const home = languageForPath(pathname)
+const savedItem = home && saveLocalstorage && history.current
+  ? history.items.find(item => item.id === history.current)
+  : null
+const VALUES = decodeCodeFromPath(savedItem ? '/' + savedItem.value : pathname)
 
 const EDITORS = editorElements.reduce((acc, domElement) => {
   const language = domElement.dataset.language
@@ -55,17 +50,18 @@ const EDITORS = editorElements.reduce((acc, domElement) => {
   return acc
 }, {})
 
-const editorsToCreate = shouldCreateAllEditors
-  ? Object.values(EDITORS)
-  : [EDITORS.html]
-
-editorsToCreate.forEach(editor => editor.ensureCreated())
+if (resolveLayoutType(currentLayout) !== 'tabs') {
+  Object.values(EDITORS).forEach(editor => editor.ensureCreated())
+} else if (VALUES.html || VALUES.css || VALUES.javascript || lineNumbers || minimap) {
+  EDITORS.html.ensureCreated()
+}
 
 let previousState = getState()
 
 subscribe(state => {
   if (hasEditorSettingsChanged(previousState, state)) {
     applyEditorOptions(EDITORS, state)
+    if (state.lineNumbers || state.minimap) EDITORS.html.ensureCreated()
   }
 
   if (getLayoutType(previousState.layout) !== getLayoutType(state.layout)) {
@@ -80,14 +76,15 @@ subscribe(state => {
     setLanguage(state.language)
   }
 
-  if (state.urlSync !== previousState.urlSync) {
+  if (state.urlSync !== previousState.urlSync || state.language !== previousState.language) {
     setUrlSync(state.urlSync, EDITORS)
   }
 
   previousState = state
 })
 
-setUrlSync(previousState.urlSync, EDITORS)
+if (!previousState.urlSync || home) setUrlSync(previousState.urlSync, EDITORS)
+if (!home) document.querySelector('meta[name="robots"]').content = 'noindex, follow'
 
 const MS_UPDATE_DEBOUNCED_TIME = 400
 const update = createPreviewUpdater({ editors: EDITORS, iframe, saveLocalstorage })
@@ -103,15 +100,12 @@ const debouncedUpdate = debounce(() => {
 const { html: htmlEditor, css: cssEditor, javascript: jsEditor } = EDITORS
 
 if (saveLocalstorage) {
-  setHistory(history)
-
   subscribeHistory(store => {
     if (!store.history.current) {
       jsEditor.setValue('')
       cssEditor.setValue('')
       htmlEditor.setValue('')
     }
-    setHistory(store.history)
   })
 }
 
@@ -134,7 +128,7 @@ window.addEventListener('codi:preview-flush', () => {
 
 initializeEventsController({ htmlEditor, cssEditor, jsEditor })
 
-update()
+update({ restored: Boolean(home) })
 
 $runJavascriptOnChangeCheckbox?.addEventListener('change', ({ target }) => {
   if (target.checked) {
@@ -148,7 +142,10 @@ window.addEventListener('keydown', (event) => {
   if (hasModifier && event.key.toLowerCase() === 'p') {
     event.preventDefault()
     const focusedEditor = Object.values(EDITORS).find(editor => editor.hasTextFocus())
-    ;(focusedEditor || htmlEditor).trigger('keyboard', 'editor.action.quickCommand')
+    const activeTab = $('#tabs button.active')?.getAttribute('aria-controls')
+    if (activeTab === 'editor-preview') $('#tabs [aria-controls="markup"]').click()
+    const activeEditor = focusedEditor || document.getElementById(activeTab)?.editorHandle || htmlEditor
+    activeEditor.trigger('keyboard', 'editor.action.quickCommand')
     return
   }
 

@@ -1,3 +1,4 @@
+import '../../css/fonts.css'
 import * as monaco from 'monaco-editor/editor/editor.api'
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 import HtmlWorker from 'monaco-editor/language/html/html.worker?worker'
@@ -12,6 +13,11 @@ import 'monaco-editor/languages/definitions/css/register.js'
 import 'monaco-editor/languages/definitions/javascript/register.js'
 import 'monaco-editor/languages/features/html/register.js'
 import 'monaco-editor/languages/features/css/register.js'
+
+// Lazy language workers register contributions that need these singletons
+// before the first editor initializes Monaco's service registry.
+import 'monaco-editor/editor/common/services/treeViewsDndService.js'
+import 'monaco-editor/editor/contrib/codelens/browser/codeLensCache.js'
 
 import 'monaco-editor/editor/browser/coreCommands.js'
 import 'monaco-editor/editor/browser/widget/codeEditor/codeEditorWidget.js'

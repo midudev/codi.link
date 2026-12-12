@@ -35,7 +35,8 @@ jobs:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lockb') }}
 
-      - name: Install dependencies and build
+      - name: Install, build and test
         run: |
           bun install
           bun run build
+          bun test

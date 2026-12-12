@@ -1,4 +1,7 @@
 :root {
+  --icon-html: url('../../assets/html5.svg?inline');
+  --icon-css: url('../../assets/css.svg?inline');
+  --icon-js: url('../../assets/js.svg?inline');
   --app-background: #0b0b0b;
   --app-foreground: rgb(204, 204, 204);
 

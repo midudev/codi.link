@@ -1,9 +1,8 @@
+import './css/history.css'
 import { $ } from './utils/dom.js'
 import { EVENTS, eventBus } from './events-controller.js'
-import { getHistoryState } from './history-store.js'
+import { getHistoryState, subscribeHistory } from './history-store.js'
 import { ICONS } from './icons.js'
-
-export { getHistoryState, setHistoryState, subscribeHistory } from './history-store.js'
 
 const $historyList = $('#history .history-list')
 
@@ -127,7 +126,7 @@ const getListSignature = (history) =>
 
 let lastListSignature = ''
 
-export const setHistory = (history) => {
+const setHistory = (history) => {
   const listSignature = getListSignature(history)
 
   if (listSignature === lastListSignature) return
@@ -158,3 +157,11 @@ export const setHistory = (history) => {
     $historyList.appendChild($group)
   }
 }
+
+export function showHistory () {
+  setHistory(getHistoryState().history)
+}
+
+subscribeHistory(({ history }) => {
+  if (!$historyList.closest('[hidden]')) setHistory(history)
+})

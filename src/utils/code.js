@@ -7,6 +7,6 @@ export function getEditorValues (editors) {
 }
 
 export function isEmptyCode ({ html = '', css = '', js = '' }) {
-  const isBlank = (value) => !value.replace(/\n/g, '').trim()
+  const isBlank = (value) => !value.trim()
   return isBlank(html) && isBlank(css) && isBlank(js)
 }

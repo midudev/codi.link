@@ -1,3 +1,4 @@
+import './css/ai-chat.css'
 import { getCurrentCode } from './events-controller.js'
 import { getState } from './state.js'
 import { $, $$ } from './utils/dom.js'
@@ -494,7 +495,7 @@ $clear.addEventListener('click', (event) => {
   clearChat()
 })
 
-translate(getState().language)
+translate(getState().language, $panel)
 syncSendState()
 syncClearState()
 

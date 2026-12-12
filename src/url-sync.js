@@ -1,39 +1,15 @@
-import { getCleanPath, getEncodedPath } from './utils/url.js'
-import debounce from './utils/debounce.js'
+import { getEncodedPath } from './utils/url.js'
+import { getEditorValues } from './utils/code.js'
+import { homePaths } from './locales.js'
+import { getState } from './state.js'
 
-const MS_UPDATE_HASH_DEBOUNCED_TIME = 1000
-
-function getCurrentCodeFromEditors (EDITORS) {
-  return {
-    html: EDITORS.html?.getValue() || '',
-    css: EDITORS.css?.getValue() || '',
-    js: EDITORS.javascript?.getValue() || ''
+export function syncPath (path) {
+  const nextPath = !path || path === '/' ? homePaths[getState().language] : path
+  if (window.location.pathname !== nextPath) {
+    window.history.replaceState(null, null, nextPath)
   }
 }
 
-function updateHashedPath ({ html, css, js }) {
-  window.history.replaceState(null, null, getEncodedPath({ html, css, js }))
-}
-
-const debouncedUpdateHashedPath = debounce(updateHashedPath, MS_UPDATE_HASH_DEBOUNCED_TIME)
-
-export function handleUrlSyncOnType (codeValues) {
-  debouncedUpdateHashedPath(codeValues)
-}
-
-export function setUrlSync (isUrlSyncEnabled, EDITORS) {
-  const currentPathIsEmpty = window.location.pathname === '/'
-
-  const shouldEncodeUrl = isUrlSyncEnabled && currentPathIsEmpty
-  const shouldCleanUrl = !isUrlSyncEnabled && !currentPathIsEmpty
-
-  if (shouldEncodeUrl) {
-    const { html, css, js } = getCurrentCodeFromEditors(EDITORS)
-    window.history.replaceState(null, null, getEncodedPath({ html, css, js }))
-    return
-  }
-
-  if (shouldCleanUrl) {
-    window.history.replaceState(null, null, getCleanPath())
-  }
+export function setUrlSync (enabled, editors) {
+  syncPath(enabled ? getEncodedPath(getEditorValues(editors)) : null)
 }

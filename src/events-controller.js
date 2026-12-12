@@ -107,9 +107,7 @@ eventBus.on(EVENTS.OPEN_NEW_INSTANCE, () => {
 
 eventBus.on(EVENTS.OPEN_EXISTING_INSTANCE, ({ detail: { id, value } }) => {
   const { updateHistory } = getHistoryState()
-  window.history.replaceState(null, null, `/${value}`)
-
-  const values = decodeCodeFromPath(window.location.pathname)
+  const values = decodeCodeFromPath('/' + value)
 
   htmlEditor.setValue(values.html)
   cssEditor.setValue(values.css)

@@ -1,3 +1,4 @@
+import './css/settings.css'
 import { isLineNumbersEnabled } from './constants/initial-settings.js'
 import { getState } from './state.js'
 import { $, setFormControlValue } from './utils/dom.js'
@@ -48,5 +49,6 @@ function updateSettingValue ({ target }) {
 
   if (isRadio && !checked) { return }
 
+  if (getState()[settingKey] === settingValue) return
   updateSettings({ key: settingKey, value: settingValue })
 }

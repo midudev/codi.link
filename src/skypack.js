@@ -1,3 +1,4 @@
+import './css/skypack.css'
 import { eventBus, EVENTS } from './events-controller.js'
 import debounce from './utils/debounce.js'
 import { $ } from './utils/dom.js'

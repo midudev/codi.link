@@ -1,8 +1,8 @@
 import { $ } from './utils/dom.js'
 import * as Preview from './utils/WindowPreviewer.js'
 import { getHistoryState } from './history-store.js'
-import { getEncodedString } from './utils/url.js'
-import { handleUrlSyncOnType } from './url-sync.js'
+import { encodedPath, getEncodedString } from './utils/url.js'
+import { syncPath } from './url-sync.js'
 import { getEditorValues, isEmptyCode } from './utils/code.js'
 import { BUTTON_ACTIONS } from './constants/button-actions.js'
 import debounce from './utils/debounce.js'
@@ -34,6 +34,7 @@ function postCssUpdate (target, css) {
 }
 
 export function createPreviewUpdater ({ editors, iframe, saveLocalstorage }) {
+  const emptyPreview = $('#empty-preview')
   const cssEditor = editors.css
   const actionButtons = CONTENT_ACTIONS.map(action =>
     $(`button[data-action='${action}']`)
@@ -42,7 +43,7 @@ export function createPreviewUpdater ({ editors, iframe, saveLocalstorage }) {
   let previewGeneration = 0
   let watchdogId = 0
   let lastValues = { html: '', css: '', js: '' }
-  let lastPreviewKey = ''
+  let renderedValues = null
   let wantedPreviewId = 0
   let seenPreviewId = 0
   let ackTimer = 0
@@ -95,11 +96,12 @@ export function createPreviewUpdater ({ editors, iframe, saveLocalstorage }) {
   }
 
   function renderPreview (values, includeJavascript) {
-    const key = JSON.stringify([includeJavascript, values.html, values.css, values.js])
     const previewSettled = wantedPreviewId !== 0 && seenPreviewId === wantedPreviewId
-    if (key === lastPreviewKey && previewSettled) return
+    if (previewSettled && renderedValues?.includeJavascript === includeJavascript &&
+        renderedValues.html === values.html && renderedValues.css === values.css &&
+        renderedValues.js === values.js) return
 
-    lastPreviewKey = key
+    renderedValues = { ...values, includeJavascript }
     previewGeneration++
     clearWatchdog()
     Preview.setIframeContent(iframe, Preview.updatePreview(values, { includeJavascript }))
@@ -161,38 +163,48 @@ export function createPreviewUpdater ({ editors, iframe, saveLocalstorage }) {
     postCssUpdate(Preview.getPreviewWindow(), css)
   }
 
-  function persistHistory (values) {
+  // History and sharing use the same Base64 data, so encode each change only once.
+  function persist (values, syncUrl) {
     const { history, updateHistoryItem } = getHistoryState()
-    const hashedCode = getEncodedString(values)
+    const save = saveLocalstorage && (history.current || !isEmptyCode(values))
+    if (!save && !syncUrl) return
 
-    if (isEmptyCode(values) && !history.current) {
-      return
-    }
-
-    updateHistoryItem({ value: hashedCode })
+    const value = getEncodedString(values)
+    if (syncUrl) syncPath(encodedPath(value))
+    if (save) updateHistoryItem({ value })
   }
 
-  const debouncedPersistHistory = debounce(persistHistory, 1000)
+  // Read live values in case the project changed during the debounce window.
+  const debouncedPersist = debounce(() => persist(getEditorValues(editors), getState().urlSync), 1000)
 
   if (saveLocalstorage) {
     window.addEventListener('pagehide', () => {
-      persistHistory(getEditorValues(editors))
+      debouncedPersist.cancel()
+      const values = getEditorValues(editors)
+      if (renderedValues || !isEmptyCode(values)) persist(values, false)
     })
   }
 
   function updateButtonAvailability (values) {
     const hasContent = values.html || values.css || values.js
+    emptyPreview.hidden = Boolean(hasContent)
     actionButtons.forEach(button => {
       if (button) button.disabled = !hasContent
     })
   }
 
-  return function update ({ notReload } = {}) {
+  return function update ({ notReload, restored } = {}) {
     const values = getEditorValues(editors)
     const { runJavascriptOnChange, urlSync } = getState()
     lastValues = values
 
-    if (notReload) {
+    if (!renderedValues && !values.html && !values.css && !values.js) {
+      updateButtonAvailability(values)
+      return
+    }
+
+    if (notReload && renderedValues) {
+      renderedValues.css = values.css
       updateCss()
     } else {
       const shouldRunJs = runJavascriptOnChange && !looksLikeInfiniteLoop(values.js)
@@ -204,13 +216,7 @@ export function createPreviewUpdater ({ editors, iframe, saveLocalstorage }) {
       renderPreview(values, shouldRunJs)
     }
 
-    if (saveLocalstorage) {
-      debouncedPersistHistory(values)
-    }
-
-    if (urlSync) {
-      handleUrlSyncOnType(values)
-    }
+    if (!restored && (saveLocalstorage || urlSync)) debouncedPersist()
 
     updateButtonAvailability(values)
   }

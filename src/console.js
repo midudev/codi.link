@@ -43,7 +43,7 @@ export const resetConsoleBadge = () => {
 const revealJsLine = (line, column) => {
   const $script = $('#script')
   if (resolveLayoutType(getState().layout) === 'tabs') {
-    $('#tabs [for="script"]')?.click()
+    $('#tabs [aria-controls="script"]')?.click()
   }
   $script.editorHandle?.revealLine(line, column)
 }

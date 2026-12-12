@@ -1,47 +1,25 @@
-import en from '../language/en'
-import es from '../language/es'
-import pt from '../language/pt'
-import { $$ } from './dom.js'
+import en from '../language/en.js'
+import es from '../language/es.js'
+import pt from '../language/pt.js'
 
-const translations = {
-  en,
-  es,
-  pt
-}
-
-function makeTranslation (key, language) {
-  return translations[language]?.[key] || translations.en?.[key] || key
-}
+const translations = { en, es, pt }
 
 export function getTranslation (key, language = 'en') {
-  return makeTranslation(key, language)
+  return translations[language]?.[key] || en[key] || key
 }
 
-function updateContent (language = 'en') {
-  $$('[data-translate]').forEach(element => {
-    const key = element.getAttribute('data-translate')
-    element.innerText = makeTranslation(key, language)
-  })
-}
+// Use the same translations for the static HTML and for live language changes.
+export function translate (language, root = document) {
+  for (const element of root.querySelectorAll('[data-translate]')) {
+    const text = getTranslation(element.dataset.translate, language)
+    if (element.textContent !== text) element.textContent = text
+  }
 
-function updatePlaceholders (language = 'en') {
-  $$('[data-translate-placeholder]').forEach(element => {
-    const key = element.getAttribute('data-translate-placeholder')
-    element.placeholder = makeTranslation(key, language)
-  })
-}
+  for (const element of root.querySelectorAll('[data-translate-placeholder]')) {
+    element.setAttribute('placeholder', getTranslation(element.dataset.translatePlaceholder, language))
+  }
 
-function updateAriaLabels (language = 'en') {
-  $$('[data-translate-aria]').forEach(element => {
-    const key = element.getAttribute('data-translate-aria')
-    element.setAttribute('aria-label', makeTranslation(key, language))
-  })
+  for (const element of root.querySelectorAll('[data-translate-aria]')) {
+    element.setAttribute('aria-label', getTranslation(element.dataset.translateAria, language))
+  }
 }
-
-function translate (language) {
-  updateContent(language)
-  updatePlaceholders(language)
-  updateAriaLabels(language)
-}
-
-export { translate }

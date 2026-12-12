@@ -94,10 +94,13 @@ Other scripts:
 ```sh
 bun run build   # production build
 bun run serve   # preview the production build
-bun run lint    # ESLint
+bun run lint    # Oxlint
+bun test        # check the latest production build and share URLs
 ```
 
-A git pre-commit hook runs ESLint on staged JavaScript files.
+Run `bun run build` before `bun test`. The build generates the Spanish, English and Portuguese editors at `/`, `/en/` and `/pt/`. The tests check their metadata, the compressed size of the initial resources and compatibility with saved projects.
+
+A git pre-commit hook runs Oxlint on staged JavaScript files.
 
 ### Desktop App
 

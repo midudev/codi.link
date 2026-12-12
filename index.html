@@ -3,9 +3,6 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>codi.link | HTML, CSS, JavaScript Live Editor Playground</title>
-  <meta name="description"
-    content="codi.link is a live editor for HTML, CSS and JS. Edit your code in real-time, and see the result instantly" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0099ff" />
   <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" />
@@ -13,29 +10,30 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
-  <link as="font" rel="preload" crossorigin="anonymous" href="/assets/fonts/CascadiaCodePL.woff2" />
   <link rel="stylesheet" href="./src/style.css" />
 
+  <!-- Vite localizes this template for every language in homePaths. -->
+  <title>Free Online HTML, CSS and JavaScript Editor | codi.link</title>
+  <meta name="description" content="Write HTML, CSS and JavaScript in your browser with a live preview." />
   <link rel="canonical" href="https://codi.link/" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="Miguel Ángel Durán (midudev)" />
-
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://codi.link/" />
   <meta property="og:site_name" content="codi.link" />
+  <meta property="og:url" content="https://codi.link/" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:title" content="codi.link | HTML, CSS, JavaScript Live Editor Playground" />
-  <meta property="og:description"
-    content="codi.link is a live editor for HTML, CSS and JS. Edit your code in real-time, and see the result instantly" />
+  <meta property="og:title" />
+  <meta property="og:description" />
+  <meta property="og:image:alt" />
   <meta property="og:image" content="https://codi.link/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1512" />
   <meta property="og:image:height" content="950" />
-
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@midudev" />
-  <meta name="twitter:title" content="codi.link | HTML, CSS, JavaScript Live Editor Playground" />
-  <meta name="twitter:description"
-    content="codi.link is a live editor for HTML, CSS and JS. Edit your code in real-time, and see the result instantly" />
+  <meta name="twitter:title" />
+  <meta name="twitter:description" />
+  <meta name="twitter:image:alt" />
   <meta name="twitter:image" content="https://codi.link/og-image.png" />
 
   <script type="application/ld+json">
@@ -43,10 +41,11 @@
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "codi.link",
-      "url": "https://codi.link/",
-      "description": "codi.link is a live editor for HTML, CSS and JS. Edit your code in real-time, and see the result instantly",
+      "image": "https://codi.link/og-image.png",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Any",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": 0, "priceCurrency": "EUR" },
       "author": {
         "@type": "Person",
         "name": "Miguel Ángel Durán",
@@ -121,11 +120,10 @@
 </head>
 
 <body>
-  <h1 class="sr-only">codi.link — HTML, CSS, JavaScript Live Editor Playground</h1>
   <div class="overlay-drag hidden">
     <div id="drag-file" class="open-file-dragging">
       <div class="zone-drag-drop">
-        <strong>Drop File to Open</strong>
+        <strong data-translate="dropFile">Drop File to Open</strong>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14 3v4a1 1 0 0 0 1 1h4" />
           <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" />
@@ -140,7 +138,7 @@
     <aside>
       <div class="aside-sections">
         <header>
-          <button id="editor-aside-button" class="is-active bar-button" aria-label="Close aside bar"
+          <button id="editor-aside-button" class="is-active bar-button" data-translate-aria="editor"
             data-action="close-aside-bar">
             <span role="tooltip" class="button-title" data-translate="editor">Editor</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -151,7 +149,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Show dependencies bar" data-action="show-skypack-bar">
+          <button class="bar-button" data-translate-aria="dependencies" data-action="show-skypack-bar">
             <span role="tooltip" class="button-title" data-translate="dependencies">Dependencies</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" />
@@ -162,7 +160,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Show console" data-action="show-console-bar">
+          <button class="bar-button" data-translate-aria="console" data-action="show-console-bar">
             <span role="tooltip" class="button-title" data-translate="console">Console</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8 9l3 3l-3 3" />
@@ -180,7 +178,7 @@
             </span>
           </button>
 
-          <button class="bar-button" aria-label="Show history" data-action="show-history-bar">
+          <button class="bar-button" data-translate-aria="history" data-action="show-history-bar">
             <span role="tooltip" class="button-title" data-translate="history">History</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 8l0 4l2 2" />
@@ -188,7 +186,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Show demos" data-action="show-demos-bar">
+          <button class="bar-button" data-translate-aria="demos" data-action="show-demos-bar">
             <span role="tooltip" class="button-title" data-translate="demos">Demos</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" />
@@ -199,7 +197,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Show AI chat" data-action="show-ai-chat-bar">
+          <button class="bar-button" data-translate-aria="aiChat" data-action="show-ai-chat-bar">
             <span role="tooltip" class="button-title" data-translate="aiChat">AI</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
@@ -212,7 +210,7 @@
         </header>
 
         <footer>
-          <button class="bar-button" aria-label="Open iframe tab" data-action="open-iframe-tab"
+          <button class="bar-button" data-translate-aria="preview" data-action="open-iframe-tab"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="preview">Preview</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -222,7 +220,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Copy to clipboard" data-action="copy-to-clipboard"
+          <button class="bar-button" data-translate-aria="copyClipboard" data-action="copy-to-clipboard"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="copyClipboard">Copy to clipboard</span>
             <svg class="icon icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -234,7 +232,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Download user code" data-action="download-user-code"
+          <button class="bar-button" data-translate-aria="download" data-action="download-user-code"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="download">Download</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -244,7 +242,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" aria-label="Change layout" data-action="toggle-layout-switcher"
+          <button class="bar-button" data-translate-aria="layout" data-action="toggle-layout-switcher"
             data-is-simple-click-action="true" aria-expanded="false" aria-controls="layout-switcher">
             <span role="tooltip" class="button-title" data-translate="layout">Layout</span>
             <div class="layout-preview layout-preview-icon" data-layout="tabs" aria-hidden="true">
@@ -255,7 +253,7 @@
             </div>
           </button>
 
-          <button class="bar-button" aria-label="Show settings bar" data-action="show-settings-bar">
+          <button class="bar-button" data-translate-aria="settings" data-action="show-settings-bar">
             <span role="tooltip" class="button-title" data-translate="settings">Settings</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" />
@@ -414,7 +412,7 @@
 
           <div class="settings-content">
             <section class="settings-section">
-              <h3 data-translate="settingsGeneral">General</h3>
+              <h2 data-translate="settingsGeneral">General</h2>
               <div class="settings-group">
                 <label class="settings-field">
                   <span data-translate="language">Language</span>
@@ -441,7 +439,7 @@
             </section>
 
             <section class="settings-section">
-              <h3 data-translate="settingsEditor">Editor</h3>
+              <h2 data-translate="settingsEditor">Editor</h2>
               <div class="settings-group">
                 <div class="settings-pair">
                   <label class="settings-field">
@@ -503,7 +501,7 @@
             </section>
 
             <section class="settings-section">
-              <h3>JavaScript</h3>
+              <h2>JavaScript</h2>
               <div class="settings-group">
                 <label class="settings-toggle">
                   <span class="settings-toggle-text">
@@ -523,7 +521,7 @@
             </section>
 
             <section class="settings-section">
-              <h3 data-translate="settingsProject">Project</h3>
+              <h2 data-translate="settingsProject">Project</h2>
               <div class="settings-group">
                 <label class="settings-toggle">
                   <span class="settings-toggle-label" data-translate="preserveGrid">Remember split sizes</span>
@@ -550,7 +548,7 @@
             </section>
 
             <section class="settings-section">
-              <h3 data-translate="settingsDownload">Download</h3>
+              <h2 data-translate="settingsDownload">Download</h2>
               <div class="settings-group">
                 <label class="settings-field">
                   <span data-translate="fileName">File name</span>
@@ -621,12 +619,12 @@
       </div>
     </aside>
 
-    <div id="editor" class="grid">
+    <main id="editor" class="grid" aria-labelledby="editor-heading">
       <div id="tabs">
-        <label for="markup" class="active">HTML</label>
-        <label for="script">JavaScript</label>
-        <label for="style">CSS</label>
-        <label for="editor-preview" hidden>Preview</label>
+        <button type="button" aria-controls="markup" aria-pressed="true" class="active">HTML</button>
+        <button type="button" aria-controls="script" aria-pressed="false">JavaScript</button>
+        <button type="button" aria-controls="style" aria-pressed="false">CSS</button>
+        <button type="button" aria-controls="editor-preview" aria-pressed="false" data-translate="previewTab" data-translate-aria="preview">Preview</button>
       </div>
       <div class="editor" data-grid-area="editor-html" data-language="html" id="markup">
         <span class="pane-icon" aria-hidden="true"></span>
@@ -650,12 +648,20 @@
             <path d="M12 16h.01" />
           </svg>
           <p data-translate="demoLoadError">Could not load this demo. Please try again.</p>
-          <button type="button" class="preview-error-close" aria-label="Close">
+          <button type="button" class="preview-error-close" data-translate-aria="closePanel" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6l-12 12" />
               <path d="M6 6l12 12" />
             </svg>
           </button>
+        </div>
+        <div id="empty-preview">
+          <div>
+            <strong>codi.link</strong>
+            <h1 id="editor-heading" data-translate="pageHeading">HTML, CSS and JavaScript editor</h1>
+            <p data-translate="previewHint"></p>
+            <button type="button" data-translate="browseExamples"></button>
+          </div>
         </div>
         <iframe title="CodiLink Preview"
           allow="language-model; clipboard-read; clipboard-write"
@@ -673,18 +679,18 @@
       <div class="last-gutter"></div>
 
       <div class="scroll-buttons-container">
-        <button class="scroll-button button-up" disabled>
+        <button data-translate-aria="previous" class="scroll-button button-up" disabled>
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 15l6 -6l6 6" />
           </svg>
         </button>
-        <button class="scroll-button button-down">
+        <button data-translate-aria="next" class="scroll-button button-down">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 9l6 6l6 -6" />
           </svg>
         </button>
       </div>
-    </div>
+    </main>
 
   </div>
 

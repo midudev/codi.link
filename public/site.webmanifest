@@ -1,7 +1,8 @@
 {
-  "name": "codi.link | HTML, CSS, JavaScript Live Editor Playground",
+  "name": "codi.link — Editor de HTML, CSS y JavaScript",
   "short_name": "codi.link",
-  "description": "codi.link is a live editor for HTML, CSS and JS. Edit your code in real-time, and see the result instantly",
+  "description": "Escribe HTML, CSS y JavaScript en tu navegador y ve el resultado en tiempo real.",
+  "lang": "es",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0b0b0b",

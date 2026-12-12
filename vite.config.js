@@ -1,24 +1,13 @@
 import { defineConfig } from 'vite'
+import localizedPages from './build/localized-pages.js'
 
 export default defineConfig({
+  plugins: [localizedPages()],
   worker: {
     format: 'es'
   },
   build: {
-    modulePreload: {
-      resolveDependencies: (_filename, deps) =>
-        deps.filter(dep => !dep.includes('monaco-'))
-    },
-    rollupOptions: {
-      output: {
-        codeSplitting: {
-          includeDependenciesRecursively: false,
-          groups: [
-            { name: 'monaco', test: /[\\/]monaco-editor[\\/]/ },
-            { name: 'vendor', test: /[\\/]node_modules[\\/]/ }
-          ]
-        }
-      }
-    }
+    // Only fingerprinted assets get immutable caching.
+    assetsDir: 'static'
   }
 })

@@ -45,8 +45,7 @@ const rootElement = document.documentElement
 const $$layoutSelector = $$('.layout-preview:not(.layout-preview-icon)')
 const $$editors = $$('#editor .editor')
 const $tabsContainer = $('#tabs')
-const $$tabs = $$('#tabs label')
-const $previewTab = $('#tabs [for="editor-preview"]')
+const $$tabs = $$('#tabs button')
 let splitInstances = []
 let mosaicSplit = null
 let hasInitialized = false
@@ -97,9 +96,16 @@ const mosaicPanes = (type) => (
     : { tl: $markup, tr: $script, bl: $style, br: $preview }
 )
 
+const markActiveTab = active => {
+  $$tabs.forEach(tab => {
+    tab.classList.toggle('active', tab === active)
+    tab.setAttribute('aria-pressed', String(tab === active))
+  })
+}
+
 const selectTab = event => {
   const tab = event.currentTarget
-  const targetId = tab.getAttribute('for')
+  const targetId = tab.getAttribute('aria-controls')
   const $target = $(`#${targetId}`)
   const mobile = isMobileLayout()
 
@@ -112,13 +118,13 @@ const selectTab = event => {
   } else {
     $preview.style.display = mobile ? 'none' : ''
     $target.style.display = 'block'
+    $target.editorHandle?.focus()
     $target.editorHandle?.ensureCreated()?.then(() => {
       $target.editorHandle?.layout()
     })
   }
 
-  $$tabs.forEach($t => $t.classList.remove('active'))
-  tab.classList.add('active')
+  markActiveTab(tab)
 }
 
 $$tabs.forEach($tab => {
@@ -307,9 +313,7 @@ const configLayoutTabsElements = type => {
     const mobile = isMobileLayout()
     $tabsContainer.removeAttribute('hidden')
     $tabsContainer.style.display = 'grid'
-    $previewTab?.toggleAttribute('hidden', !mobile)
-    $$tabs.forEach($t => $t.classList.remove('active'))
-    $('label', $tabsContainer).classList.add('active')
+    markActiveTab($$tabs[0])
     $$editors.forEach(($editor, index) => {
       $editor.style.display = 'none'
       $editor.style.gridArea = 'editors'
@@ -331,7 +335,6 @@ const configLayoutTabsElements = type => {
 
   $tabsContainer.setAttribute('hidden', '')
   $tabsContainer.style.display = 'none'
-  $previewTab?.setAttribute('hidden', '')
   resetPreviewPane()
   $$editors.forEach(($editor) => {
     $editor.editorHandle?.ensureCreated()

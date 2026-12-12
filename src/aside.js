@@ -53,21 +53,11 @@ const SIMPLE_CLICK_ACTIONS = {
 }
 
 const PANEL_LOADERS = {
+  [BUTTON_ACTIONS.showHistoryBar]: () => import('./history.js'),
   [BUTTON_ACTIONS.showSkypackBar]: () => import('./skypack.js'),
   [BUTTON_ACTIONS.showSettingsBar]: () => import('./settings.js'),
   [BUTTON_ACTIONS.showDemosBar]: () => import('./demos.js'),
   [BUTTON_ACTIONS.showAiChatBar]: () => import('./ai-chat.js')
-}
-
-const loadedPanels = new Set()
-
-const ensurePanelLoaded = (action) => {
-  const load = PANEL_LOADERS[action]
-  if (!load || loadedPanels.has(action)) return Promise.resolve()
-
-  return load().then(() => {
-    loadedPanels.add(action)
-  })
 }
 
 const NON_SIMPLE_CLICK_ACTIONS = {
@@ -94,8 +84,9 @@ const NON_SIMPLE_CLICK_ACTIONS = {
     resetConsoleBadge()
   },
 
-  [BUTTON_ACTIONS.showHistoryBar]: () => {
+  [BUTTON_ACTIONS.showHistoryBar]: panel => {
     showAsideBar('#history')
+    panel.showHistory()
     $scrollButtons.setAttribute('hidden', '')
   },
 
@@ -124,8 +115,10 @@ const ACTIONS = {
 }
 
 const runAction = async (action) => {
-  await ensurePanelLoaded(action)
-  ACTIONS[action]()
+  const panel = await PANEL_LOADERS[action]?.()
+  // A slow panel import may finish after another panel has already been selected.
+  if (panel && !$(`[data-action="${action}"]`).classList.contains('is-active')) return
+  ACTIONS[action](panel)
 }
 
 $buttons.forEach(button => {
@@ -148,4 +141,8 @@ $buttons.forEach(button => {
 
     runAction(action)
   })
+})
+
+$('#empty-preview button').addEventListener('click', () => {
+  $(`[data-action="${BUTTON_ACTIONS.showDemosBar}"]`).click()
 })

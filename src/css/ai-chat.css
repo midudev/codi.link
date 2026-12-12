@@ -185,15 +185,15 @@
 }
 
 .ai-tool-log li[data-lang='html'] .ai-tool-logo {
-  background-image: url(/assets/html5.svg);
+  background-image: var(--icon-html);
 }
 
 .ai-tool-log li[data-lang='css'] .ai-tool-logo {
-  background-image: url(/assets/css.svg);
+  background-image: var(--icon-css);
 }
 
 .ai-tool-log li[data-lang='javascript'] .ai-tool-logo {
-  background-image: url(/assets/js.svg);
+  background-image: var(--icon-js);
 }
 
 .ai-think {
@@ -409,15 +409,15 @@
 }
 
 .ai-cb[data-lang='html'] .ai-cb-logo {
-  background-image: url(/assets/html5.svg);
+  background-image: var(--icon-html);
 }
 
 .ai-cb[data-lang='css'] .ai-cb-logo {
-  background-image: url(/assets/css.svg);
+  background-image: var(--icon-css);
 }
 
 .ai-cb[data-lang='javascript'] .ai-cb-logo {
-  background-image: url(/assets/js.svg);
+  background-image: var(--icon-js);
 }
 
 .ai-cb-lang {

@@ -1,3 +1,4 @@
+import './css/demos.css'
 import { $, $$ } from './utils/dom.js'
 import { eventBus, EVENTS } from './events-controller.js'
 import { DEMOS, loadDemo } from './demos/catalog.js'
@@ -91,4 +92,4 @@ $demosList.addEventListener('click', ({ target }) => {
 $('.preview-error-close', $previewError).addEventListener('click', hidePreviewError)
 
 renderDemos()
-translate(getState().language)
+translate(getState().language, $demosList)
