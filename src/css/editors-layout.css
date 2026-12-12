@@ -830,6 +830,13 @@
   background: var(--editor-background);
   font-family: var(--mono-font);
   line-height: 1.5;
+
+  /* Keep scrolling available without flashing a native scrollbar before Monaco loads. */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 #empty-preview {
