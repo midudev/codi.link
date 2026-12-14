@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, protocol, net, screen } from 'electron'
+import { app, BrowserWindow, nativeImage, protocol, net, screen, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
@@ -52,6 +52,14 @@ const createWindow = () => {
   })
 
   window.on('page-title-updated', (event) => event.preventDefault())
+
+  // Web links (Skypack, Turnstile's privacy and terms) open in the system
+  // browser. Other URLs, like the blob: preview window, stay in the app.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (!/^https?:\/\//i.test(url)) return { action: 'allow' }
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
   window.once('ready-to-show', () => window.show())
 
   if (DEV_URL) {
