@@ -383,9 +383,10 @@
               </header>
               <ul class="ai-chat-messages" aria-live="polite"></ul>
               <form class="ai-chat-form">
+                <div class="ai-turnstile"></div>
                 <div class="ai-input-frame">
                   <div class="input">
-                    <input id="ai-chat-input" type="text" data-translate-placeholder="aiChatPlaceholder" placeholder="Ask about your code..." autocomplete="off" />
+                    <input id="ai-chat-input" type="text" maxlength="1500" data-translate-placeholder="aiChatPlaceholder" placeholder="Ask about your code..." autocomplete="off" />
                   </div>
                   <button type="button" class="ai-chat-clear" data-translate-aria="clear" aria-label="Clear" hidden>
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

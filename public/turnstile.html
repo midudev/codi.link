@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>codi.link · Turnstile</title>
+    <style>
+      html, body { margin: 0; background: transparent; overflow: hidden; }
+      #widget { display: flex; justify-content: center; }
+    </style>
+  </head>
+  <body>
+    <div id="widget"></div>
+    <script>
+      // Turnstile only runs on codi.link, so the desktop app (codi://app) and local
+      // development embed this page and get the token through postMessage. Tokens
+      // are only posted to the allowed parent origin named in ?parent=.
+      (() => {
+        const SITEKEY = '0x4AAAAAAGvFyVeZIuv0VrR3'
+        const TYPE = 'codi-turnstile'
+        const PARENTS = new Set(['https://codi.link', 'https://www.codi.link', 'codi://app'])
+        const LOCAL_PARENT = /^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}$/
+
+        const parent = new URLSearchParams(location.search).get('parent') || ''
+        if (window.parent === window || !(PARENTS.has(parent) || LOCAL_PARENT.test(parent))) return
+
+        let widgetId = null
+        const send = (payload) => window.parent.postMessage({ type: TYPE, ...payload }, parent)
+
+        window.addEventListener('message', (event) => {
+          if (event.source !== window.parent || event.origin !== parent) return
+          if (event.data?.type !== TYPE || event.data.command !== 'reset') return
+          if (widgetId !== null) window.turnstile?.reset(widgetId)
+        })
+
+        window.onTurnstileLoad = () => {
+          widgetId = window.turnstile.render('#widget', {
+            sitekey: SITEKEY,
+            action: 'ai-chat',
+            appearance: 'interaction-only',
+            size: 'flexible',
+            'refresh-expired': 'auto',
+            callback: (token) => send({ event: 'token', token }),
+            'expired-callback': () => send({ event: 'expired' }),
+            'timeout-callback': () => send({ event: 'expired' }),
+            'before-interactive-callback': () => send({ event: 'interactive', visible: true }),
+            'after-interactive-callback': () => send({ event: 'interactive', visible: false }),
+            'unsupported-callback': () => send({ event: 'error', code: 'unsupported' }),
+            'error-callback': (code) => {
+              send({ event: 'error', code: String(code) })
+              return true
+            }
+          })
+        }
+
+        const script = document.createElement('script')
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad'
+        script.async = true
+        script.onerror = () => send({ event: 'error', code: 'script' })
+        document.head.append(script)
+      })()
+    </script>
+  </body>
+</html>

@@ -1,2 +1,6 @@
 /static/*
   Cache-Control: public, max-age=31536000, immutable
+
+/turnstile
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=300

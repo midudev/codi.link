@@ -522,6 +522,32 @@
   background: var(--aside-bar-background);
 }
 
+/* Turnstile stays invisible unless Cloudflare asks for an interaction.
+   visibility also hides the iframe's own scrollbars, which WebKit paints
+   past a zero-height overflow: hidden box. */
+.ai-turnstile {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition:
+    height 0.2s ease,
+    visibility 0.2s;
+
+  &.is-visible {
+    height: 72px;
+    margin-bottom: 0.5rem;
+    visibility: visible;
+  }
+
+  & iframe {
+    display: block;
+    width: 100%;
+    height: 72px;
+    border: 0;
+    color-scheme: normal;
+  }
+}
+
 .ai-input-frame {
   position: relative;
   display: flex;

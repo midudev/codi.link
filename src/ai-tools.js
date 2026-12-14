@@ -2,7 +2,7 @@ import { getEditorByLanguage } from './events-controller.js'
 
 const LANGUAGES = new Set(['html', 'css', 'javascript'])
 const MAX_CONTENT = 100_000
-const MAX_READ_CHARS = 16_000
+const MAX_READ_CHARS = 6000 // the server keeps at most 6000 characters per tool result
 
 const normalizeLanguage = (language) => {
   if (language === 'js') return 'javascript'

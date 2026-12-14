@@ -5,9 +5,26 @@ import { $, $$ } from './utils/dom.js'
 import { getTranslation, translate } from './utils/translator.js'
 import { renderMarkdown, highlightCodeBlocks } from './ai-markdown.js'
 import { executeEditorTool } from './ai-tools.js'
+import { getTurnstileToken, prepareTurnstile } from './turnstile.js'
 
-const MAX_HISTORY = 8
-const MAX_ROUNDS = 8
+// Keep in sync with functions/api/ai.js: the server enforces the same limits.
+const MAX_HISTORY = 6
+const MAX_ROUNDS = 6
+const MAX_QUESTION = 1500
+const MAX_SNIPPET = 3000
+const MAX_HISTORY_ASSISTANT = 1200
+
+const ERROR_KEYS = {
+  rate_limit: 'aiChatRateLimit',
+  daily_limit: 'aiChatDailyLimit',
+  busy: 'aiChatBusy',
+  ai_busy: 'aiChatUnavailable',
+  ai_disabled: 'aiChatUnavailable',
+  context_too_large: 'aiChatTooLong',
+  turnstile_required: 'aiChatVerifyFailed',
+  turnstile_failed: 'aiChatVerifyFailed',
+  turnstile_unavailable: 'aiChatUnavailable'
+}
 
 const $panel = $('#ai-chat')
 const $list = $('.ai-chat-messages', $panel)
@@ -15,6 +32,7 @@ const $form = $('.ai-chat-form', $panel)
 const $input = $('#ai-chat-input', $panel)
 const $send = $('.ai-chat-send', $panel)
 const $clear = $('.ai-chat-clear', $panel)
+const $turnstile = $('.ai-turnstile', $panel)
 
 const SEND_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="M6 11l6-6 6 6" /></svg>'
 const STOP_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>'
@@ -54,8 +72,22 @@ const formatTokens = (value) => {
   return `${Math.round(n / 1000)}k`
 }
 
+// Sends only what the server will use: each editor cut one character past the
+// limit (so the server can tell it was cut) plus the real line counts.
+const getCodeContext = () => {
+  const { html = '', css = '', js = '' } = getCurrentCode()
+  const cut = (value) => String(value ?? '').slice(0, MAX_SNIPPET + 1)
+  const count = (value) => String(value ?? '').split('\n').length
+  return {
+    html: cut(html),
+    css: cut(css),
+    js: cut(js),
+    lines: { html: count(html), css: count(css), js: count(js) }
+  }
+}
+
 const estimatePromptTokens = (question, thread) => {
-  const { html, css, js } = getCurrentCode()
+  const { html, css, js } = getCodeContext()
   const historyText = (thread || []).map((item) => item.content || '').join('')
   return estimateTokens(html) + estimateTokens(css) + estimateTokens(js) + estimateTokens(question) + estimateTokens(historyText) + 400
 }
@@ -285,14 +317,20 @@ const readSse = async (response, { onText, onUsage }) => {
 const MIN_REQUEST_INTERVAL_MS = 1000
 let lastRequestAt = 0
 
+const wait = (ms, signal) => new Promise((resolve, reject) => {
+  const timer = setTimeout(resolve, ms)
+  signal?.addEventListener('abort', () => {
+    clearTimeout(timer)
+    reject(new DOMException('Aborted', 'AbortError'))
+  }, { once: true })
+})
+
 const requestAi = async (payload, handlers) => {
-  const now = Date.now()
-  if (now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) {
-    const err = new Error('rate_limited')
-    err.code = 'rate_limited'
-    throw err
+  const elapsed = Date.now() - lastRequestAt
+  if (elapsed < MIN_REQUEST_INTERVAL_MS) {
+    await wait(MIN_REQUEST_INTERVAL_MS - elapsed, abortController.signal)
   }
-  lastRequestAt = now
+  lastRequestAt = Date.now()
 
   const response = await fetch(getAiEndpoint(), {
     method: 'POST',
@@ -306,8 +344,10 @@ const requestAi = async (payload, handlers) => {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
-    const err = new Error(error.error || 'request_failed')
-    err.code = error.error
+    // Cloudflare's rate limiting rule answers 429 without our JSON body.
+    const code = error.error || (response.status === 429 ? 'rate_limit' : 'request_failed')
+    const err = new Error(code)
+    err.code = code
     throw err
   }
 
@@ -315,7 +355,7 @@ const requestAi = async (payload, handlers) => {
 }
 
 const sendMessage = async (question, $userItem) => {
-  const trimmed = question.trim()
+  const trimmed = question.trim().slice(0, MAX_QUESTION)
   if (!trimmed || streaming) return
 
   if ($userItem) {
@@ -350,23 +390,37 @@ const sendMessage = async (question, $userItem) => {
   try {
     let finalText = ''
     let sessionId = ''
+    let toolResults = []
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const payload = round === 0
-        ? { question: trimmed, history, ...getCurrentCode() }
-        : { messages, session: sessionId }
+        ? { question: trimmed, history, ...getCodeContext() }
+        : { session: sessionId, tool_results: toolResults }
 
       if (round > 0 && !finalText) {
         showThinking(assistant.$body, estimatePromptTokens(trimmed, messages))
       }
 
-      const { text, toolCalls, sessionId: nextSession } = await requestAi(payload, {
+      const handlers = {
         onUsage: (input, output) => paintTokens(assistant.$body, input, output),
         onText: (chunk) => {
           paintMarkdown(assistant.$body, chunk, { streaming: true })
           assistant.$item.scrollIntoView({ block: 'end' })
         }
-      })
+      }
+
+      // Every question needs a fresh Turnstile token; tool rounds reuse the session.
+      if (round === 0) payload.turnstile = await getTurnstileToken($turnstile, abortController.signal)
+
+      let reply
+      try {
+        reply = await requestAi(payload, handlers)
+      } catch (error) {
+        if (round !== 0 || error?.code !== 'turnstile_failed') throw error
+        payload.turnstile = await getTurnstileToken($turnstile, abortController.signal)
+        reply = await requestAi(payload, handlers)
+      }
+      const { text, toolCalls, sessionId: nextSession } = reply
 
       if (nextSession) sessionId = nextSession
 
@@ -375,8 +429,9 @@ const sendMessage = async (question, $userItem) => {
         await renderAssistant(assistant.$body, text)
       }
 
-      if (!toolCalls.length) break
+      if (!toolCalls.length || !sessionId) break
 
+      toolResults = []
       messages.push({
         role: 'assistant',
         content: text || '',
@@ -389,11 +444,9 @@ const sendMessage = async (question, $userItem) => {
         logTool(assistant.$tools, name, args)
         const result = await executeEditorTool(name, args)
         if (result?.mutated) previewDirty = true
-        messages.push({
-          role: 'tool',
-          tool_call_id: call.id,
-          content: JSON.stringify(result)
-        })
+        const content = JSON.stringify(result)
+        toolResults.push({ tool_call_id: call.id, content })
+        messages.push({ role: 'tool', tool_call_id: call.id, content })
         assistant.$item.scrollIntoView({ block: 'end' })
       }
 
@@ -411,7 +464,7 @@ const sendMessage = async (question, $userItem) => {
       history = [
         ...history,
         { role: 'user', content: trimmed },
-        { role: 'assistant', content: finalText }
+        { role: 'assistant', content: finalText.slice(0, MAX_HISTORY_ASSISTANT) }
       ].slice(-MAX_HISTORY)
     }
   } catch (error) {
@@ -419,7 +472,7 @@ const sendMessage = async (question, $userItem) => {
       assistant.$item.remove()
     } else {
       console.error(error)
-      const key = error?.code === 'rate_limit' ? 'aiChatRateLimit' : 'aiChatError'
+      const key = ERROR_KEYS[error?.code] || 'aiChatError'
       assistant.$body.innerHTML = renderMarkdown(t(key))
     }
   } finally {
@@ -496,6 +549,7 @@ $clear.addEventListener('click', (event) => {
 })
 
 translate(getState().language, $panel)
+prepareTurnstile($turnstile)
 syncSendState()
 syncClearState()
 
