@@ -34,7 +34,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Build frontend
         run: bun run build
@@ -58,6 +58,7 @@ jobs:
             release/*.deb
             release/*.yml
             release/*.blockmap
+            !release/builder-debug.yml
 
   publish:
     name: Create draft release

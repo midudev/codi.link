@@ -94,13 +94,13 @@ Other scripts:
 ```sh
 bun run build   # production build
 bun run serve   # preview the production build
-bun run lint    # Oxlint
+bun run lint    # `bun lint`
 bun test        # check the latest production build and share URLs
 ```
 
 Run `bun run build` before `bun test`. The build generates the Spanish, English and Portuguese editors at `/`, `/en/` and `/pt/`. The tests check their metadata, the compressed size of the initial resources and compatibility with saved projects.
 
-A git pre-commit hook runs Oxlint on staged JavaScript files.
+A git pre-commit hook runs `bun lint` on staged JavaScript files.
 
 ### Desktop App
 
@@ -117,7 +117,7 @@ bun run electron:build   # package the desktop app
 - [Zustand](https://zustand-demo.pmnd.rs)
 - [Split Grid](https://github.com/nathancahill/split)
 - [Electron](https://www.electronjs.org)
-- [ESLint](https://eslint.org)
+- Bun
 - [PostCSS](https://postcss.org)
 
 <p align="right"><a href="#top">Back to top 🔼</a></p>
