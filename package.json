@@ -122,5 +122,15 @@
       "provider": "github",
       "releaseType": "draft"
     }
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "css-what": "8.1.0",
+    "dompurify": "3.5.2",
+    "domutils": "4.1.2",
+    "minimatch@10": "11.0.16",
+    "minimatch@9": "11.0.16",
+    "semver@7": "7.8.6",
+    "tar": "8.1.9"
   }
 }
