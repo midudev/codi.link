@@ -1,36 +1,41 @@
 name: Continuous Integration
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize]
   push:
     branches: [main]
+    paths-ignore: ['docs/**', 'README*', 'LICENSE*', 'CONTRIBUTING*', '.github/ISSUE_TEMPLATE/**']
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['docs/**', 'README*', 'LICENSE*', 'CONTRIBUTING*', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  cancel_previous:
-    name: Cancel previous redundant builds
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: styfle/cancel-workflow-action@0.13.1
-        with:
-          access_token: ${{ github.token }}
-
   build:
-    needs: cancel_previous
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    timeout-minutes: 12
     name: Build app
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout git repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
 
       - name: Cache Bun dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}

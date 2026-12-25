@@ -4,13 +4,38 @@ on:
   push:
     branches: [main]
 
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: label-conflicts-main
+  cancel-in-progress: true
+
 jobs:
   triage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
     steps:
-      - uses: mschilde/auto-label-merge-conflicts@master
-        with:
-          CONFLICT_LABEL_NAME: "has conflicts"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MAX_RETRIES: 5
-          WAIT_MS: 5000
+      - name: Update conflict labels on open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GitHub sometimes needs a few seconds to recalculate mergeability.
+          for attempt in 1 2 3 4 5; do
+            prs=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 1000 --json number,mergeable,labels)
+            if jq -e 'all(.[]; .mergeable != "UNKNOWN")' <<<"$prs" >/dev/null || [[ $attempt == 5 ]]; then
+              break
+            fi
+            sleep 3
+          done
+
+          while read -r number state labeled; do
+            endpoint="repos/$GITHUB_REPOSITORY/issues/$number/labels"
+            if [[ "$state" == CONFLICTING && "$labeled" == false ]]; then
+              gh api -X POST "$endpoint" -f 'labels[]=has conflicts' --silent
+            elif [[ "$state" == MERGEABLE && "$labeled" == true ]]; then
+              gh api -X DELETE "$endpoint/has%20conflicts" --silent
+            fi
+          done < <(jq -r '.[] | [.number, .mergeable, any(.labels[]; .name == "has conflicts")] | @tsv' <<<"$prs")
