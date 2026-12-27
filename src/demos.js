@@ -1,34 +1,12 @@
 import './css/demos.css'
 import { $, $$ } from './utils/dom.js'
 import { eventBus, EVENTS } from './events-controller.js'
-import { DEMOS, loadDemo } from './demos/catalog.js'
-import { getState } from './state.js'
-import { translate } from './utils/translator.js'
+import { loadDemo } from './demos/catalog.js'
 
 const $demosList = $('#demos .demos-list')
 const $previewError = $('#preview-error')
 
 let loadRequestId = 0
-
-const createDemoCard = (demo) => {
-  const $item = document.createElement('li')
-  const $button = document.createElement('button')
-  $button.type = 'button'
-  $button.className = 'demo-card'
-  $button.dataset.demoId = demo.id
-  $button.setAttribute('aria-current', 'false')
-
-  const $title = document.createElement('strong')
-  $title.dataset.translate = demo.titleKey
-
-  const $description = document.createElement('span')
-  $description.className = 'demo-card-description'
-  $description.dataset.translate = demo.descriptionKey
-
-  $button.append($title, $description)
-  $item.appendChild($button)
-  return $item
-}
 
 const setActiveDemo = (id) => {
   $$('.demo-card', $demosList).forEach(card => {
@@ -78,18 +56,9 @@ const applyDemo = async (id) => {
   }
 }
 
-const renderDemos = () => {
-  $demosList.replaceChildren(...DEMOS.map(createDemoCard))
-}
-
 $demosList.addEventListener('click', ({ target }) => {
   const card = target.closest('[data-demo-id]')
   if (!card || card.disabled) return
 
   applyDemo(card.dataset.demoId)
 })
-
-$('.preview-error-close', $previewError).addEventListener('click', hidePreviewError)
-
-renderDemos()
-translate(getState().language, $demosList)

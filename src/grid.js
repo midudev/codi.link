@@ -10,15 +10,17 @@ import {
   TABS_LAYOUT,
   VERTICAL_LAYOUT
 } from './constants/grid-templates'
-import {
-  clearMosaicStyles,
-  createMosaicSplit,
-  DEFAULT_RATIOS,
-  trackRatio
-} from './mosaic-split.js'
 import { getState } from './state'
+import { storage } from './utils/storage.js'
 import { $, $$ } from './utils/dom'
-import { getLayoutType, isMobileLayout, isNestedLayout, MOBILE_LAYOUT_QUERY } from './utils/layout.js'
+import {
+  DEFAULT_RATIOS,
+  getLayoutType,
+  isMobileLayout,
+  isNestedLayout,
+  MOBILE_LAYOUT_QUERY,
+  trackRatio
+} from './utils/layout.js'
 
 const $editor = $('#editor')
 const $markup = $('#markup')
@@ -30,17 +32,6 @@ const $gutterColB = $('.gutter-col-b')
 const $gutterRowA = $('.gutter-row-a')
 const $gutterRowB = $('.gutter-row-b')
 const $gutterCenter = $('.gutter-center')
-const mosaicElements = [
-  $markup,
-  $script,
-  $style,
-  $preview,
-  $gutterColA,
-  $gutterColB,
-  $gutterRowA,
-  $gutterRowB,
-  $gutterCenter
-]
 const rootElement = document.documentElement
 const $$layoutSelector = $$('.layout-preview:not(.layout-preview-icon)')
 const $$editors = $$('#editor .editor')
@@ -49,6 +40,7 @@ const $$tabs = $$('#tabs button')
 let splitInstances = []
 let mosaicSplit = null
 let hasInitialized = false
+let layoutGeneration = 0
 
 const FLAT_GUTTERS = {
   vertical: VERTICAL_LAYOUT,
@@ -235,15 +227,7 @@ const saveGridTemplate = () => {
     applyEditorCssVars(gridTemplate.editor)
   }
 
-  window.localStorage.setItem('gridTemplate', JSON.stringify(gridTemplate))
-}
-
-const parseSavedGrid = () => {
-  try {
-    return JSON.parse(window.localStorage.getItem('gridTemplate'))
-  } catch {
-    return null
-  }
+  storage.setItem('gridTemplate', gridTemplate)
 }
 
 const ratiosFromSaved = (saved, type) => {
@@ -268,14 +252,13 @@ const ratiosFromSaved = (saved, type) => {
   return { ...DEFAULT_RATIOS }
 }
 
-const applySavedFlatStyles = (type) => {
+const applySavedFlatStyles = (type, saved) => {
   const { preserveGrid } = getState()
   if (!preserveGrid) {
-    window.localStorage.removeItem('gridTemplate')
+    storage.removeItem('gridTemplate')
     return false
   }
 
-  const saved = parseSavedGrid()
   if (!saved || saved.type !== type) return false
 
   if (saved.version >= 2 && saved.editor) {
@@ -477,17 +460,17 @@ const destroySplits = () => {
     mosaicSplit.destroy()
     mosaicSplit = null
   }
-  clearMosaicStyles(mosaicElements)
 }
 
-const setGridLayout = (layout = '') => {
+const setGridLayout = async (layout = '') => {
+  const generation = ++layoutGeneration
   const userType = getLayoutType(layout)
   const mobile = isMobileLayout()
   const type = mobile ? 'tabs' : userType
   const nested = isNestedLayout(type)
   const style = EDITOR_GRID_TEMPLATE[mobile ? 'tabs-mobile' : type] || DEFAULT_GRID_TEMPLATE
   const wasMobile = rootElement.hasAttribute('data-mobile-layout')
-  const saved = (!hasInitialized || wasMobile) ? parseSavedGrid() : null
+  const saved = !mobile && (!hasInitialized || wasMobile) ? storage.getItem('gridTemplate') : null
 
   const previousMosaicRatios = mosaicSplit?.getRatios()
   configLayoutTabsElements(type)
@@ -518,7 +501,16 @@ const setGridLayout = (layout = '') => {
     rootElement.setAttribute('data-mosaic', '')
     const initialRatios = previousMosaicRatios || ((!hasInitialized || wasMobile) ? ratiosFromSaved(saved, type) : DEFAULT_RATIOS)
     applyMosaicCssVars(initialRatios)
-    mosaicSplit = createMosaicSplit({
+    hasInitialized = true
+
+    // CSS positions the panes immediately. Install drag handlers only if
+    // this layout is still active when its module arrives.
+    const mosaic = await import('./mosaic-split.js').catch(error => {
+      console.error('Could not load pane resizing', error)
+      return null
+    })
+    if (!mosaic || generation !== layoutGeneration) return
+    mosaicSplit = mosaic.createMosaicSplit({
       container: $editor,
       panes: mosaicPanes(type),
       gutters: {
@@ -531,7 +523,6 @@ const setGridLayout = (layout = '') => {
       initialRatios,
       onDragEnd: saveGridTemplate
     })
-    hasInitialized = true
     saveGridTemplate()
     return
   }
@@ -539,7 +530,7 @@ const setGridLayout = (layout = '') => {
   rootElement.removeAttribute('data-mosaic')
 
   const canUseBootstrap = !hasInitialized || wasMobile
-  const restored = canUseBootstrap && applySavedFlatStyles(type)
+  const restored = canUseBootstrap && applySavedFlatStyles(type, saved)
   hasInitialized = true
   if (!restored) {
     const bootstrappedColumns = canUseBootstrap

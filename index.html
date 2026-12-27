@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#0099ff" />
   <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" />
   <link rel="icon" type="image/svg+xml" href="/assets/midu.svg" />
@@ -22,6 +23,8 @@
   <meta property="og:site_name" content="codi.link" />
   <meta property="og:url" content="https://codi.link/" />
   <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" />
+  <meta property="og:locale:alternate" />
   <meta property="og:title" />
   <meta property="og:description" />
   <meta property="og:image:alt" />
@@ -41,6 +44,12 @@
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "codi.link",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://codi.link/#website",
+        "name": "codi.link",
+        "url": "https://codi.link/"
+      },
       "image": "https://codi.link/og-image.png",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Any",
@@ -56,6 +65,10 @@
   <script>
     ; (function () {
       try {
+        // Shared projects use the SPA fallback. Mark them before loading the editor.
+        if (/%7c|\|/i.test(location.pathname)) {
+          document.querySelector('meta[name="robots"]').content = 'noindex, follow'
+        }
         const rootElement = document.documentElement
         const isMobile = window.matchMedia('(max-width: 650px)').matches
 
@@ -120,7 +133,7 @@
 </head>
 
 <body>
-  <div class="overlay-drag hidden">
+  <div class="overlay-drag hidden" data-nosnippet>
     <div id="drag-file" class="open-file-dragging">
       <div class="zone-drag-drop">
         <strong data-translate="dropFile">Drop File to Open</strong>
@@ -136,7 +149,7 @@
   </div>
   <div id="app">
     <aside>
-      <div class="aside-sections">
+      <div class="aside-sections" data-nosnippet>
         <header>
           <button id="editor-aside-button" class="is-active bar-button" data-translate-aria="editor"
             data-action="close-aside-bar">
@@ -210,7 +223,7 @@
         </header>
 
         <footer>
-          <button class="bar-button" data-translate-aria="preview" data-action="open-iframe-tab"
+          <button disabled class="bar-button" data-translate-aria="preview" data-action="open-iframe-tab"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="preview">Preview</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -220,7 +233,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" data-translate-aria="copyClipboard" data-action="copy-to-clipboard"
+          <button disabled class="bar-button" data-translate-aria="copyClipboard" data-action="copy-to-clipboard"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="copyClipboard">Copy to clipboard</span>
             <svg class="icon icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -232,7 +245,7 @@
             </svg>
           </button>
 
-          <button class="bar-button" data-translate-aria="download" data-action="download-user-code"
+          <button disabled class="bar-button" data-translate-aria="download" data-action="download-user-code"
             data-is-simple-click-action="true">
             <span role="tooltip" class="button-title" data-translate="download">Download</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -263,7 +276,7 @@
         </footer>
       </div>
 
-      <div class="aside-bar" hidden>
+      <div class="aside-bar" hidden data-nosnippet>
         <div class="aside-bar-close-slot">
           <button type="button" class="aside-bar-close" data-action="close-aside-bar" data-is-simple-click-action="true" data-translate-aria="closePanel" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -566,7 +579,7 @@
         </form>
       </div>
 
-      <div id="layout-switcher" class="layout-switcher" hidden>
+      <div id="layout-switcher" class="layout-switcher" hidden data-nosnippet>
         <div class="layout-switcher-grid">
           <button type="button" class="layout-option" data-layout="default" aria-pressed="false">
             <div class="layout-preview" data-layout="default" aria-hidden="true">
@@ -621,7 +634,7 @@
     </aside>
 
     <main id="editor" class="grid" aria-labelledby="editor-heading">
-      <div id="tabs">
+      <div id="tabs" data-nosnippet>
         <button type="button" aria-controls="markup" aria-pressed="true" class="active">HTML</button>
         <button type="button" aria-controls="script" aria-pressed="false">JavaScript</button>
         <button type="button" aria-controls="style" aria-pressed="false">CSS</button>
@@ -642,13 +655,13 @@
 
       <div id="editor-preview" class="iframe-container">
         <button type="button" class="pane-expand" data-translate-aria="expandPreview" aria-label="Expand preview" tabindex="-1"></button>
-        <div id="preview-error" class="preview-error" hidden role="alert">
+        <div id="preview-error" class="preview-error" hidden role="alert" data-nosnippet>
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
             <path d="M12 8v4" />
             <path d="M12 16h.01" />
           </svg>
-          <p data-translate="demoLoadError">Could not load this demo. Please try again.</p>
+          <p data-translate="previewLoadError">Could not load the preview. Please try again.</p>
           <button type="button" class="preview-error-close" data-translate-aria="closePanel" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6l-12 12" />
@@ -664,9 +677,8 @@
             <button type="button" data-translate="browseExamples"></button>
           </div>
         </div>
-        <iframe title="CodiLink Preview"
-          allow="language-model; clipboard-read; clipboard-write"
-          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock"></iframe>
+        <iframe title="CodiLink Preview" referrerpolicy="no-referrer"
+          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"></iframe>
       </div>
 
       <div class="gutter-col gutter-col-a"></div>

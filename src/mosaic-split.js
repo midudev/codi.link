@@ -1,16 +1,10 @@
 import { $ } from './utils/dom.js'
+import { DEFAULT_RATIOS } from './utils/layout.js'
 
 const GUTTER = 8
 const MIN = 56
 const SNAP = 12
 const CENTER = 28
-
-const DEFAULT_RATIOS = {
-  top: 0.5,
-  bottom: 0.5,
-  left: 0.5,
-  right: 0.5
-}
 
 const SNAP_PAIR = {
   top: 'bottom',
@@ -358,6 +352,7 @@ export function createMosaicSplit ({
       stopDrag()
       observer.disconnect()
       clearPairHover()
+      clearMosaicStyles([...Object.values(panes), ...Object.values(gutters)])
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', stopDrag)
       window.removeEventListener('pointercancel', stopDrag)
@@ -374,7 +369,7 @@ export function createMosaicSplit ({
   }
 }
 
-export function clearMosaicStyles (elements) {
+function clearMosaicStyles (elements) {
   elements.forEach((element) => {
     if (!element) return
     element.style.position = ''
@@ -385,19 +380,3 @@ export function clearMosaicStyles (elements) {
     element.style.clipPath = ''
   })
 }
-
-export function trackRatio (template) {
-  if (!template) return 0.5
-  const nums = template
-    .trim()
-    .split(/\s+/)
-    .filter(track => track !== '8px')
-    .map(track => parseFloat(track))
-    .filter(num => !Number.isNaN(num))
-
-  if (nums.length < 2) return 0.5
-  const sum = nums[0] + nums[1]
-  return sum ? nums[0] / sum : 0.5
-}
-
-export { DEFAULT_RATIOS }

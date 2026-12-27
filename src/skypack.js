@@ -3,8 +3,8 @@ import { eventBus, EVENTS } from './events-controller.js'
 import debounce from './utils/debounce.js'
 import { $ } from './utils/dom.js'
 import escapeHTML from 'escape-html'
+import { isPackageResult, packageSearchBody } from './utils/packages.js'
 
-const CDN_URL = 'https://cdn.skypack.dev'
 const PACKAGE_VIEW_URL = 'https://www.skypack.dev/view'
 
 const $asideBar = $('.aside-bar')
@@ -20,6 +20,7 @@ let lastSearchInput = ''
 let currentPage = 1
 let totalPages = 1
 let lastFetchAbortController
+let nextPageObserver
 
 async function handleSearchInput () {
   const $searchInput = $skypackSearch
@@ -28,6 +29,8 @@ async function handleSearchInput () {
 
   if (searchTerm === lastSearchInput) return
 
+  nextPageObserver?.disconnect()
+  nextPageObserver = null
   lastSearchInput = searchTerm
 
   if (!searchTerm) return clearSearch()
@@ -38,7 +41,7 @@ async function handleSearchInput () {
 function clearSearch () {
   lastFetchAbortController?.abort()
   hideSpinner()
-  $searchResultsMessage.innerHTML = ''
+  $searchResultsMessage.textContent = ''
   $searchResults.classList.add('hidden')
 }
 
@@ -46,12 +49,10 @@ async function startSearch () {
   $searchResults.classList.remove('hidden')
   $searchResultsList.innerHTML = ''
 
-  $searchResultsMessage.innerHTML = 'Searching...'
+  $searchResultsMessage.textContent = 'Searching...'
 
   showSpinner()
   await fetchPackagesAndDisplayResults({ page: 1 })
-
-  $searchResults.classList.remove('hidden')
 }
 
 function finishSearch () {
@@ -60,16 +61,20 @@ function finishSearch () {
 
 async function fetchPackagesAndDisplayResults ({ page = 1 }) {
   lastFetchAbortController?.abort()
-  lastFetchAbortController = new window.AbortController()
+  const controller = new window.AbortController()
+  lastFetchAbortController = controller
 
   const [error, fetchResult] = await fetchPackages({
     page,
-    abortController: lastFetchAbortController,
+    abortController: controller,
     packageName: lastSearchInput
   })
 
-  // the last aborted fetch enters here
-  if (error) return
+  if (controller.signal.aborted) return
+  if (error || !Array.isArray(fetchResult?.hits)) {
+    $searchResultsMessage.textContent = 'Could not load packages.'
+    return finishSearch()
+  }
 
   const {
     page: resultPage,
@@ -83,9 +88,11 @@ async function fetchPackagesAndDisplayResults ({ page = 1 }) {
   // microbenchmark: only displays total count at first time
   currentPage === 1 && displayTotalCount(totalCount)
 
-  if (results.length === 0) return finishSearch()
+  const packages = results.filter(isPackageResult)
+  if (packages.length === 0) return finishSearch()
 
-  displayResults({ results, lastSearchInput })
+  displayResults({ results: packages, searchTerm: lastSearchInput })
+  if (currentPage >= totalPages) return finishSearch()
 
   const $loadMoreResultsSentinel =
     $('li:last-child', $searchResultsList)
@@ -96,9 +103,7 @@ function displayTotalCount (totalCount) {
   const moreResultsSymbol = totalCount === 10_000 ? '+' : ''
   const formattedTotalCount =
     Intl.NumberFormat('es').format(totalCount) + moreResultsSymbol
-  $searchResultsMessage.innerHTML = `${formattedTotalCount} results for "${escapeHTML(
-    lastSearchInput
-  )}"`
+  $searchResultsMessage.textContent = `${formattedTotalCount} results for "${lastSearchInput}"`
 }
 
 async function fetchNextPagePackagesAndDisplayResults () {
@@ -117,16 +122,10 @@ async function fetchPackages ({ abortController, packageName, page = 1 }) {
       {
         headers: {
           accept: 'application/json',
-          'accept-language': 'es-ES,es;q=0.6',
-          'content-type': 'application/x-www-form-urlencoded',
-          'sec-fetch-dest': 'empty',
-          'sec-fetch-mode': 'cors',
-          'sec-fetch-site': 'cross-site',
-          'sec-gpc': '1'
+          'content-type': 'application/x-www-form-urlencoded'
         },
-        referrer: 'https://www.jsdelivr.com/',
-        referrerPolicy: 'strict-origin-when-cross-origin',
-        body: `{"params": "query=${packageName}&page=${pageIndex}&hitsPerPage=10&attributesToRetrieve=%5B%22deprecated%22%2C%22description%22%2C%22githubRepo%22%2C%22homepage%22%2C%22keywords%22%2C%22license%22%2C%22name%22%2C%22owner%22%2C%22version%22%2C%22popular%22%2C%22moduleTypes%22%2C%22styleTypes%22%2C%22jsDelivrHits%22%5D&analyticsTags=%5B%22jsdelivr%22%5D&facetFilters=moduleTypes%3Aesm"}`,
+        referrerPolicy: 'no-referrer',
+        body: packageSearchBody(packageName, pageIndex),
         method: 'POST',
         mode: 'cors',
         credentials: 'omit',
@@ -134,6 +133,7 @@ async function fetchPackages ({ abortController, packageName, page = 1 }) {
       }
     )
 
+    if (!resultFetch.ok) throw new Error(`Package search failed: ${resultFetch.status}`)
     const resultFetchJson = await resultFetch.json()
     return [null, resultFetchJson]
   } catch (error) {
@@ -179,17 +179,13 @@ function getResultHTML ({ result, searchTerm }) {
       ${resultBadgesHTML}
     </header>
     <section class="skypack-description">${escapeHTML(
-      result.description
+      result.description ?? ''
     )}</section>
     <footer>
-      <div class="skypack-updated" >version: ${result.version}</div>
+      <div class="skypack-updated">version: ${escapeHTML(result.version)}</div>
       <div>
-        <a tabindex="-1" class="skypack-open" data-copy target="_blank" href="${CDN_URL}/${
-    result.name
-  }">copy</a>
-        <a tabindex="-1" class="skypack-open" target="_blank" href="${PACKAGE_VIEW_URL}/${
-    result.name
-  }">details</a>
+        <a tabindex="-1" class="skypack-open" data-copy href="${escapeHTML(getPackageUrl(result))}">copy</a>
+        <a tabindex="-1" class="skypack-open" target="_blank" rel="noopener noreferrer" href="${PACKAGE_VIEW_URL}/${escapeHTML(result.name)}">details</a>
       </div>
     </footer>`
 }
@@ -234,9 +230,10 @@ function handlePackageSelected (packageName, packageUrl) {
 function createLoadMoreResultsSentinelObserver ($sentinelEl) {
   const handleIntersect = async (entries, observer) => {
     const [entry] = entries
-    if (!entry.isIntersecting) return
+    if (!entry.isIntersecting || observer !== nextPageObserver) return
 
     observer.disconnect()
+    nextPageObserver = null
     await fetchNextPagePackagesAndDisplayResults()
   }
 
@@ -245,11 +242,11 @@ function createLoadMoreResultsSentinelObserver ($sentinelEl) {
     rootMargin: '100%'
   }
 
-  const observer = new window.IntersectionObserver(
+  nextPageObserver = new window.IntersectionObserver(
     handleIntersect,
     observerOptions
   )
-  observer.observe($sentinelEl)
+  nextPageObserver.observe($sentinelEl)
 }
 
 function showSpinner () {

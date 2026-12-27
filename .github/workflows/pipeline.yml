@@ -40,8 +40,11 @@ jobs:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
 
-      - name: Install, build and test
+      - name: Install, audit, build and test
         run: |
           bun install --frozen-lockfile
+          bun audit --audit-level=high
+          bun check
+          bun lint
           bun run build
           bun test

@@ -1,4 +1,6 @@
-import { createConsoleBadge } from './constants/console-icons'
+import './css/console.css'
+import { BUTTON_ACTIONS } from './constants/button-actions.js'
+import { CONSOLE_BADGES, createConsoleBadge } from './constants/console-icons'
 import { getState } from './state.js'
 import { $ } from './utils/dom'
 import { resolveLayoutType } from './utils/layout.js'
@@ -6,7 +8,6 @@ import { formatTable, formatValue } from './console/formatters.js'
 
 const MAX_CONSOLE_LOGS = 200
 
-const $iframe = $('iframe')
 const $consoleList = $('#console .console-list')
 const $consoleBadge = $('.console-badge-count')
 const $consoleErrorBadge = $('.console-badge-error')
@@ -49,7 +50,7 @@ const revealJsLine = (line, column) => {
 }
 
 const createLocationButton = (location) => {
-  if (!location?.line) return null
+  if (!Number.isSafeInteger(location?.line) || location.line < 1) return null
 
   const $loc = document.createElement('button')
   $loc.type = 'button'
@@ -57,13 +58,13 @@ const createLocationButton = (location) => {
   $loc.textContent = String(location.line)
   $loc.title = `JavaScript:${location.line}`
   $loc.dataset.line = String(location.line)
-  if (location.column) $loc.dataset.column = String(location.column)
+  if (Number.isSafeInteger(location.column) && location.column > 0) $loc.dataset.column = String(location.column)
   return $loc
 }
 
 const createListItem = (content, type, location) => {
   const $li = document.createElement('li')
-  $li.classList.add(`log-${type.split(':')[1]}`)
+  $li.classList.add(`log-${type.split(':').at(-1)}`)
 
   const badge = createConsoleBadge(type)
   if (badge) {
@@ -71,7 +72,8 @@ const createListItem = (content, type, location) => {
   }
 
   const $pre = document.createElement('pre')
-  $pre.innerHTML = content
+  if (type === 'error') $pre.textContent = content
+  else $pre.innerHTML = content
 
   $li.appendChild($pre)
 
@@ -104,29 +106,27 @@ const appendLogItem = (content, type, extraClass, location) => {
   updateConsoleBadge()
 }
 
-const handlers = {
-  system: (payload) => {
-    if (payload === 'clear') {
-      clearConsole()
-    }
-  },
-  error: (payload, _type, location) => {
-    const { line, column, message } = payload
-    appendLogItem(message, 'error', 'error', location || { line, column })
-  },
-  default: (payload, type, location) => {
-    if (!Array.isArray(payload)) return
-
-    const content = type === 'log:table'
-      ? payload.map(item => formatTable(item)).join(' ')
-      : payload.map(item => formatValue(item)).join(' ')
-    appendLogItem(content, type, undefined, location)
-  },
-  loop: (payload) => {
-    clearConsole()
-    appendLogItem(`${payload.message}`, 'error', 'error')
-  }
+export function notifyLoop (message) {
+  clearConsole()
+  appendLogItem(message, 'error', 'error')
 }
+
+export function receiveConsoleMessage (data) {
+  if (!data || typeof data !== 'object') return
+  const { payload, type, location } = data
+  if (type === 'system' && payload === 'clear') return clearConsole()
+  if (type === 'error') {
+    if (typeof payload?.message !== 'string') return
+    return appendLogItem(payload.message, type, 'error', location || payload)
+  }
+  if (typeof type !== 'string' || !Object.hasOwn(CONSOLE_BADGES, type) || !Array.isArray(payload)) return
+
+  const format = type === 'log:table' ? formatTable : formatValue
+  const content = payload.map(item => format(item)).join(' ')
+  appendLogItem(content, type, undefined, location)
+}
+
+$(`button[data-action='${BUTTON_ACTIONS.clearConsole}']`).addEventListener('click', clearConsole)
 
 $consoleList.addEventListener('click', (ev) => {
   const $location = ev.target.closest('.console-location')
@@ -136,19 +136,4 @@ $consoleList.addEventListener('click', (ev) => {
     Number($location.dataset.line),
     Number($location.dataset.column || 1)
   )
-})
-
-window.addEventListener('message', (ev) => {
-  const consoleData = ev.data?.console
-  if (!consoleData || typeof consoleData !== 'object') return
-
-  const { payload, type, location } = consoleData
-  if (typeof type !== 'string') return
-
-  if (ev.source === $iframe.contentWindow) {
-    const handler = handlers[type] || handlers.default
-    handler(payload, type, location)
-  } else if (type === 'loop') {
-    handlers.loop(payload)
-  }
 })

@@ -5,7 +5,6 @@
 @import url('./css/aside.css');
 @import url('./css/layout-preview.css');
 @import url('./css/drag-drop-area.css');
-@import url('./css/console.css');
 
 .scroll-buttons-container {
   display: none;

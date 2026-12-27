@@ -104,7 +104,7 @@ const TOOLS = [
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const IPV4_RE = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 const API_HOSTS = new Set(['codi.link', 'www.codi.link'])
-const ALLOWED_HOSTS = new Set(['codi.link', 'www.codi.link'])
+const APP_ORIGINS = new Set(['https://codi.link', 'https://www.codi.link', 'codi://app'])
 
 const isLocalHost = (hostname) => hostname === 'localhost' || hostname === '127.0.0.1'
 
@@ -128,13 +128,9 @@ const isAllowedHost = (request) => {
 }
 
 const isAllowedOrigin = (value) => {
+  if (APP_ORIGINS.has(value)) return true
   const url = parseOrigin(value)
-  if (!url) return false
-  if (url.protocol === 'codi:') return true
-  if (isDevOrigin(url)) return true
-  if (url.protocol !== 'https:') return false
-  if (ALLOWED_HOSTS.has(url.hostname)) return true
-  return url.hostname.endsWith('.codi-link.pages.dev')
+  return Boolean(url && value === url.origin && isDevOrigin(url))
 }
 
 const requestOrigin = (request) => {
@@ -710,6 +706,7 @@ const streamGatewayEvents = ({ upstream, abort, inputTokens, sessionId, allowToo
   let input = inputTokens
   let output = 0
   let finished = null
+  let cancelled = false
   const toolAcc = new Map()
   const reader = upstream.getReader()
   const deadline = setTimeout(() => abort.abort(), STREAM_MAX_MS)
@@ -794,6 +791,7 @@ const streamGatewayEvents = ({ upstream, abort, inputTokens, sessionId, allowToo
           }
         }
 
+        if (cancelled) return
         // On the last round tool calls are dropped: no session is left to send their results.
         const toolCalls = !allowTools ? [] : sanitizeToolCalls(
           [...toolAcc.entries()]
@@ -805,11 +803,13 @@ const streamGatewayEvents = ({ upstream, abort, inputTokens, sessionId, allowToo
         )
         // The session must be saved before the client can send the next round.
         await finish(toolCalls)
+        if (cancelled) return
         if (toolCalls.length) emit(controller, encoder, { type: 'tool_calls', tool_calls: toolCalls })
         emitUsage(null, true)
         emit(controller, encoder, { type: 'done' })
         controller.close()
       } catch (error) {
+        if (cancelled) return
         console.error(error)
         await finish([])
         try {
@@ -825,6 +825,7 @@ const streamGatewayEvents = ({ upstream, abort, inputTokens, sessionId, allowToo
     },
     cancel () {
       // The client left: stop paying for the generation, record what was spent.
+      cancelled = true
       const done = finish([])
       abort.abort()
       reader.cancel().catch(() => {})
@@ -851,7 +852,7 @@ export const onRequestPost = async (context) => {
   }
 
   const contentType = request.headers.get('Content-Type') || ''
-  if (!contentType.toLowerCase().includes('application/json')) {
+  if (contentType.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     return json(request, 415, { error: 'invalid_content_type' })
   }
 
@@ -862,6 +863,9 @@ export const onRequestPost = async (context) => {
 
   if (!env.VERCEL_AI_GATEWAY || !env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN || !env.TURNSTILE_SECRET_KEY) {
     return json(request, 500, { error: 'missing_config' })
+  }
+  if (TURNSTILE_TEST_SECRETS.has(env.TURNSTILE_SECRET_KEY) && !isLocalHost(new URL(request.url).hostname)) {
+    return json(request, 500, { error: 'invalid_config' })
   }
 
   let body
@@ -1027,8 +1031,9 @@ export const onRequestPost = async (context) => {
   }
 
   if (!gatewayResponse.ok || !gatewayResponse.body) {
-    const details = await gatewayResponse.text().catch(() => '')
-    console.error('AI Gateway error', gatewayResponse.status, details.slice(0, 500))
+    // Error bodies can include private project snippets.
+    await gatewayResponse.body?.cancel().catch(() => {})
+    console.error('AI Gateway error', gatewayResponse.status)
     await releaseInflight(env, k)
     return json(request, 502, { error: 'gateway_error' })
   }
@@ -1047,7 +1052,7 @@ export const onRequestPost = async (context) => {
     headers: {
       ...corsHeaders(request),
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'no-store, no-transform',
       'X-Content-Type-Options': 'nosniff'
     }
   })

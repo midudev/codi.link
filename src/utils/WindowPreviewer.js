@@ -1,135 +1,103 @@
-import { createHtml } from './createHtml'
+import { createHtml } from './createHtml.js'
 
-let previewUrl = null
-let iframePreviewUrl = null
-let previewWindowRef = null
+const usesBlobIframe = typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron')
+let popupFrame = null
 let lastHtml = ''
 let lastPreviewId = 0
-let appliedIframeHtml = ''
+let currentCss = ''
+let initialCss = ''
 
-export function getPreviewWindow () {
-  return previewWindowRef?.deref() ?? null
+// A port belongs to a single preview document. Navigating away must not
+// subscribe the next document in the same frame to the user's CSS edits.
+const ports = new WeakMap()
+
+function disconnect (frame) {
+  ports.get(frame)?.close()
+  ports.delete(frame)
 }
 
-function revokeUrl (url) {
-  if (url) URL.revokeObjectURL(url)
-}
+export function connectPreview (frame, onReady) {
+  frame.ownerDocument.defaultView.addEventListener('message', event => {
+    if (!frame.contentWindow || event.source !== frame.contentWindow || event.origin !== 'null') return
+    if (!lastPreviewId || event.data?.preview !== 'ready' || event.data.id !== lastPreviewId) return
+    const port = event.ports[0]
+    if (!port || ports.has(frame)) return
 
-function revokePreviewUrl () {
-  revokeUrl(previewUrl)
-  previewUrl = null
-}
-
-function revokeIframePreviewUrl () {
-  revokeUrl(iframePreviewUrl)
-  iframePreviewUrl = null
-}
-
-function createPreviewBlobUrl (html) {
-  revokePreviewUrl()
-  const blob = new window.Blob([html], { type: 'text/html' })
-  previewUrl = URL.createObjectURL(blob)
-  return previewUrl
-}
-
-const usesBlobIframe = typeof navigator !== 'undefined' &&
-  navigator.userAgent.includes('Electron')
-
-let guardedIframe = null
-
-function hasNavigatedToApp (iframe) {
-  const src = iframe.src
-  if (!src || src.startsWith('blob:') || src.startsWith('about:')) return false
-
-  try {
-    return new URL(src).origin === window.location.origin
-  } catch {
-    return false
-  }
-}
-
-function attachNavigationGuard (iframe) {
-  if (guardedIframe === iframe) return
-  guardedIframe = iframe
-
-  iframe.addEventListener('load', () => {
-    if (!lastHtml || !hasNavigatedToApp(iframe)) return
-    setIframeContent(iframe, lastHtml)
+    ports.set(frame, port)
+    if (currentCss !== initialCss) port.postMessage(currentCss)
+    if (onReady) onReady(lastPreviewId, port)
+    else port.start()
   })
 }
 
-export function setIframeContent (iframe, html) {
-  attachNavigationGuard(iframe)
-  appliedIframeHtml = html
+export function updateCss (iframe, css) {
+  currentCss = css
+  ports.get(iframe)?.postMessage(css)
+  ports.get(popupFrame)?.postMessage(css)
+}
 
+function setIframeContent (iframe) {
+  disconnect(iframe)
   if (!usesBlobIframe) {
     iframe.removeAttribute('src')
-    iframe.srcdoc = html
+    iframe.srcdoc = lastHtml
     return
   }
 
-  revokeIframePreviewUrl()
-  const blob = new window.Blob([html], { type: 'text/html' })
-  iframePreviewUrl = URL.createObjectURL(blob)
-  iframe.removeAttribute('srcdoc')
-  iframe.src = iframePreviewUrl
+  // Electron paints the preview reliably when it is loaded from a blob.
+  if (iframe.src.startsWith('blob:')) URL.revokeObjectURL(iframe.src)
+  const blob = new window.Blob([lastHtml], { type: 'text/html' })
+  iframe.src = URL.createObjectURL(blob)
 }
 
 export function reloadIframe (iframe) {
-  const html = appliedIframeHtml
-  if (!html) return
-
-  if (usesBlobIframe) {
-    appliedIframeHtml = ''
-    setIframeContent(iframe, html)
-    return
+  if (!lastHtml) return
+  if (!usesBlobIframe) {
+    const parent = iframe.parentNode
+    const next = iframe.nextSibling
+    iframe.remove()
+    iframe.removeAttribute('srcdoc')
+    parent?.insertBefore(iframe, next)
   }
-
-  const parent = iframe.parentNode
-  const next = iframe.nextSibling
-  if (parent) parent.removeChild(iframe)
-  iframe.removeAttribute('src')
-  iframe.removeAttribute('srcdoc')
-  if (parent) parent.insertBefore(iframe, next)
-  iframe.srcdoc = html
+  setIframeContent(iframe)
 }
 
-function syncPreviewWindow (html) {
-  const previewWindow = getPreviewWindow()
-  if (!previewWindow) return
-
-  previewWindow.location = createPreviewBlobUrl(html)
-}
-
-export function getLastPreviewId () {
-  return lastPreviewId
-}
-
-export function updatePreview ({ html, css, js }, { includeJavascript = true } = {}) {
-  lastPreviewId += 1
+export function updatePreview (iframe, { html, css, js }, includeJavascript) {
+  lastPreviewId++
+  initialCss = currentCss = css
   lastHtml = createHtml({
     html,
     css,
     js: includeJavascript ? js : '',
     previewId: lastPreviewId
   }, true)
-  syncPreviewWindow(lastHtml)
-  return lastHtml
+  setIframeContent(iframe)
+  if (popupFrame) setIframeContent(popupFrame)
+  return lastPreviewId
 }
 
-export function clearPreview () {
-  revokePreviewUrl()
-  revokeIframePreviewUrl()
-  lastHtml = ''
-}
+export function showPreviewerWindow (iframe) {
+  const popup = window.open('about:blank', '_blank')
+  if (!popup) return
+  popup.opener = null
 
-export function showPreviewerWindow () {
-  const previewWindow = window.open(createPreviewBlobUrl(lastHtml), '_blank')
+  // Keep the new window a trusted shell. Only its sandbox runs project code.
+  const page = popup.document
+  page.title = `${document.title} | Preview`
+  page.body.style.margin = '0'
+  const frame = page.createElement('iframe')
+  frame.title = iframe.title
+  frame.setAttribute('sandbox', iframe.getAttribute('sandbox') || '')
+  frame.referrerPolicy = 'no-referrer'
+  frame.style.cssText = 'display:block;width:100%;height:100vh;border:0'
 
-  // Use a WeakRef so when the user closes the window it could be garbage collected.
-  // We need to hold a reference so we can update the location of the window when
-  // the preview changes.
-  previewWindowRef = new window.WeakRef(previewWindow)
-  const title = `${document.title} | Preview`
-  previewWindow.document.title = title
+  popupFrame = frame
+  connectPreview(frame)
+  popup.addEventListener('pagehide', () => {
+    disconnect(frame)
+    if (frame.src.startsWith('blob:')) URL.revokeObjectURL(frame.src)
+    if (popupFrame === frame) popupFrame = null
+  }, { once: true })
+  setIframeContent(frame)
+  page.body.append(frame)
 }

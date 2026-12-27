@@ -8,6 +8,7 @@ import { generateConsoleScript } from '../console-script'
  * @param {string} params.css - CSS
  * @param {string} params.html - HTML content
  * @param {string} params.js - JavaScript
+ * @param {number} [params.previewId] - Identifies the current sandbox document
  * @param {boolean} isEditor - Whether the code is being run in the editor or preview
  * @returns {string}
  */
@@ -20,7 +21,7 @@ export const createHtml = ({ css, html, js, previewId = 0 }, isEditor = false) =
     ? ''
     : isEditor
       ? `<script type="module">
-window.parent.postMessage({ preview: 'exec-start' }, '*')
+codiPreviewPort.postMessage({ preview: 'exec-start' })
 </script>
     <script type="module">`
       : '<script type="module">'
@@ -32,15 +33,16 @@ window.parent.postMessage({ preview: 'exec-start' }, '*')
 //# sourceURL=javascript.js
     </script>
     <script type="module">
-window.parent.postMessage({ preview: 'done' }, '*')
+codiPreviewPort.postMessage({ preview: 'done' })
 </script>`
       : `
     </script>`
 
-  const beforeUserJs = `<!DOCTYPE html>
+  const head = `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    ${isEditor ? '<meta name="referrer" content="no-referrer" />' : ''}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       html, body { color: #111; }
@@ -52,15 +54,17 @@ window.parent.postMessage({ preview: 'done' }, '*')
     <style>
       head, base, datalist, link, meta, noembed, noframes, param, rp, script, style, template, title { display: none !important; }
     </style>
-    ${consoleScript}
+    `
+  const body = `
   </head>
   <body>
     ${html}
     ${jsOpen}`
 
-  const jsLineOffset = beforeUserJs.split('\n').length
+  const jsLineOffset = isEditor ? (head + consoleScript + body).split('\n').length : 0
+  const script = consoleScript.replace('__JS_LINE_OFFSET__', String(jsLineOffset))
 
-  return `${beforeUserJs}${js}${jsClose}
+  return `${head}${script}${body}${js}${jsClose}
   </body>
-</html>`.replaceAll('__JS_LINE_OFFSET__', String(jsLineOffset))
+</html>`
 }

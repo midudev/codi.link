@@ -1,43 +1,34 @@
+import { downloadZip } from 'client-zip'
 import { createHtml } from './utils/createHtml.js'
-
-const getZip = () =>
-  import('client-zip').then(({ downloadZip }) => downloadZip)
 
 const DEFAULT_ZIP_FILE_NAME = 'codi.link'
 
-export async function downloadUserCode ({
-  htmlContent,
-  cssContent,
-  jsContent,
-  zipFileName = DEFAULT_ZIP_FILE_NAME,
-  zipInSingleFile = false
-}) {
-  zipFileName = zipFileName === '' ? DEFAULT_ZIP_FILE_NAME : zipFileName
-
-  const createZip = zipInSingleFile
-    ? createZipWithSingleFile
-    : createZipWithMultipleFiles
-
-  const zipBlob = await createZip({ htmlContent, cssContent, jsContent })
-  return generateZip({ zipBlob, zipFileName })
+export async function downloadUserCode ({ zipFileName, ...project }) {
+  const zipBlob = await createProjectZip(project)
+  generateZip({ zipBlob, zipFileName: zipFileName || DEFAULT_ZIP_FILE_NAME })
 }
 
-async function createZipWithSingleFile ({ htmlContent, cssContent, jsContent }) {
-  const zip = await getZip()
-  const indexHTML = createHtml({ css: cssContent, html: htmlContent, js: jsContent })
-  return await zip({ name: 'index.html', input: indexHTML }).blob()
-}
+export async function createProjectZip ({ htmlContent, cssContent, jsContent, zipInSingleFile = false }) {
+  const files = zipInSingleFile
+    ? [{
+        name: 'index.html',
+        input: createHtml({ css: cssContent, html: htmlContent, js: jsContent })
+      }]
+    : [
+        { name: 'style.css', input: cssContent },
+        { name: 'script.js', input: jsContent },
+        { name: 'index.html', input: buildIndexHtml(htmlContent) }
+      ]
 
-async function createZipWithMultipleFiles ({ htmlContent, cssContent, jsContent }) {
-  const zip = await getZip()
-
-  const indexHtml = buildIndexHtml(htmlContent)
-
-  return await zip([
-    { name: 'style.css', input: cssContent },
-    { name: 'script.js', input: jsContent },
-    { name: 'index.html', input: indexHtml }
-  ]).blob()
+  // Some browsers support CompressionStream but not raw DEFLATE.
+  if (typeof CompressionStream === 'function') {
+    try {
+      return await downloadZip(files, { compress: true }).blob()
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+    }
+  }
+  return downloadZip(files).blob()
 }
 
 function buildIndexHtml (html) {

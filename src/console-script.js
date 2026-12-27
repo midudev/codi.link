@@ -1,9 +1,11 @@
+/** @param {{ jsLineOffset?: number | string, previewId?: number }} [options] */
 export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) => {
   const readyId = Number.isInteger(previewId) ? previewId : 0
 
   return `<script>
-    const customConsole = (w) => {
-      w.parent.postMessage({ preview: 'ready', id: ${readyId} }, '*')
+    const codiPreviewPort = ((w) => {
+      const { port1, port2 } = new MessageChannel()
+      w.parent.postMessage({ preview: 'ready', id: ${readyId} }, '*', [port2])
 
       const JS_LINE_OFFSET = ${jsLineOffset}
 
@@ -51,23 +53,20 @@ export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) 
           ? location
           : (type.startsWith('log:') ? getCallerLocation() : null)
 
-        w.parent.postMessage({
+        port1.postMessage({
           console: {
             payload: payload,
             type: type,
             location: resolvedLocation
           }
-        }, "*")
+        })
       }
 
-      pushToConsole("clear", "system")
-
-      w.addEventListener('message', (event) => {
-        if (event.data?.type !== 'codi:update-css') return
-
+      port1.onmessage = ({ data }) => {
+        if (typeof data !== 'string') return
         const styleEl = w.document.getElementById('preview-style')
-        if (styleEl) styleEl.textContent = event.data.css
-      })
+        if (styleEl) styleEl.textContent = data
+      }
 
       // srcdoc inherits the playground URL, so href="#" / "" would load
       // the editor inside the preview. Keep in-page hashes in the iframe.
@@ -132,6 +131,7 @@ export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) 
 
       const encode = (value, seen) => {
         if (typeof value === 'function') return encodeFunction(value)
+        if (typeof value === 'symbol') return { type: 'unknown', value: String(value) }
         
         // primitives
         if (value === null || typeof value !== 'object') return value
@@ -149,7 +149,7 @@ export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) 
         }
 
         if (value instanceof Date) {
-          return { type: 'date', value: value.toISOString() }
+          return { type: 'date', value: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() }
         }
 
         if (value instanceof Set) {
@@ -169,7 +169,7 @@ export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) 
         }
 
         if (value.constructor === Object) {
-          const out = {}
+          const out = Object.create(null)
           const keys = Reflect.ownKeys(value) // includes symbols
           
           for (const key of keys) {
@@ -256,11 +256,8 @@ export const generateConsoleScript = ({ jsLineOffset = 0, previewId = 0 } = {}) 
       }
 
       window.console = { ...window.console, ...console }
-    }
-
-    if (window.parent){
-      customConsole(window)
-    }
+      return port1
+    })(window)
   //# sourceURL=console-script.js
   </script>`
 }

@@ -1,18 +1,18 @@
 import { languageForPath } from '../locales.js'
 
 const textEncoder = new TextEncoder()
-const textDecoder = new TextDecoder()
+const textDecoder = new TextDecoder('utf-8', { fatal: true })
 
 function encode (value) {
   const bytes = textEncoder.encode(value)
-  if (bytes.toBase64) return bytes.toBase64()
+  if (bytes.toBase64) return bytes.toBase64({ alphabet: 'base64url' })
   let binary = ''
 
   for (let index = 0; index < bytes.length; index += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
   }
 
-  return btoa(binary)
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_')
 }
 
 function decode (value) {
@@ -42,7 +42,9 @@ export function decodeCodeFromPath (pathname = window.location.pathname) {
   if (languageForPath(pathname)) return empty
 
   const encoded = pathname.startsWith('/') ? pathname.slice(1) : pathname
-  const [html, css, js] = encoded.split(/%7c|\|/i)
+  const parts = encoded.split(/%7c|\|/i)
+  if (parts.length !== 3) return empty
+  const [html, css, js] = parts
   try {
     return {
       html: html ? decode(html) : '',

@@ -95,16 +95,18 @@ form.addEventListener('submit', (event) => {
   if (!text) return
 
   const item = document.createElement('li')
-  item.innerHTML = \`<span>\${text}</span><button type="button">✕</button>\`
-
-  item.querySelector('span').onclick = () => {
+  const label = document.createElement('span')
+  label.textContent = text
+  label.onclick = () => {
     item.classList.toggle('done')
   }
 
-  item.querySelector('button').onclick = () => {
-    item.remove()
-  }
+  const remove = document.createElement('button')
+  remove.type = 'button'
+  remove.textContent = '✕'
+  remove.onclick = () => item.remove()
 
+  item.append(label, remove)
   list.prepend(item)
   input.value = ''
   input.focus()

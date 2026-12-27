@@ -7,6 +7,9 @@ export function syncPath (path) {
   const nextPath = !path || path === '/' ? homePaths[getState().language] : path
   if (window.location.pathname !== nextPath) {
     window.history.replaceState(null, null, nextPath)
+    document.querySelector('meta[name="robots"]').content = path && path !== '/'
+      ? 'noindex, follow'
+      : 'index, follow, max-image-preview:large'
   }
 }
 

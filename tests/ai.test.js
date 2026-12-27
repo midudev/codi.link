@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { onRequestOptions, onRequestPost } from '../functions/api/ai.js'
 
 const REDIS = 'https://redis.test'
@@ -103,9 +103,16 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-const post = async (body, { host = 'codi.link', origin = 'https://codi.link', ip = '203.0.113.7', ua = UA, environment = env } = {}) => {
+const post = async (body, {
+  host = 'codi.link',
+  origin = 'https://codi.link',
+  ip = '203.0.113.7',
+  ua = UA,
+  environment = env,
+  contentType = 'application/json'
+} = {}) => {
   if (typeof body.question === 'string' && !('turnstile' in body)) body = { ...body, turnstile: 'valid' }
-  const headers = { 'Content-Type': 'application/json', 'cf-connecting-ip': ip }
+  const headers = { 'Content-Type': contentType, 'cf-connecting-ip': ip }
   if (origin) headers.Origin = origin
   if (ua) headers['User-Agent'] = ua
   const request = new Request(`https://${host}/api/ai`, { method: 'POST', headers, body: JSON.stringify(body) })
@@ -142,10 +149,56 @@ test('accepts the desktop app and local development', async () => {
   expect((await post({ question: 'hi' }, { origin: 'http://localhost:5173' })).response.status).toBe(200)
 })
 
+test('only exact app origins can read private AI responses', async () => {
+  for (const origin of ['codi://other', 'https://codi.link:8443', 'https://branch.codi-link.pages.dev', 'null']) {
+    const request = new Request('https://codi.link/api/ai', { method: 'OPTIONS', headers: { Origin: origin } })
+    expect(onRequestOptions({ request }).status).toBe(403)
+    const { response } = await post({ question: 'hi' }, { origin })
+    expect(response.status).toBe(403)
+    expect(response.headers.has('Access-Control-Allow-Origin')).toBe(false)
+  }
+  const badType = await post({ question: 'hi' }, { contentType: 'text/plain; note=application/json' })
+  expect(badType.response.status).toBe(415)
+  expect(siteverifyCalls).toHaveLength(0)
+  expect(gatewayCalls).toHaveLength(0)
+  const { response } = await post({ question: 'hi' }, { contentType: 'application/json; charset=utf-8' })
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Cache-Control')).toContain('no-store')
+})
+
 test('can be switched off with AI_DISABLED', async () => {
   const { response } = await post({ question: 'hi' }, { environment: { ...env, AI_DISABLED: 'true' } })
   expect(response.status).toBe(503)
   expect(gatewayCalls).toHaveLength(0)
+})
+
+test('the always-pass Turnstile test key only works on a local API host', async () => {
+  const environment = { ...env, TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' }
+  const body = { question: 'hi', turnstile: 'wrong-host' }
+  const origin = 'http://localhost:5173'
+  expect((await post(body, { origin, environment })).response.status).toBe(500)
+  expect(siteverifyCalls).toHaveLength(0)
+  expect(gatewayCalls).toHaveLength(0)
+  expect((await post(body, { host: 'localhost', origin, environment })).response.status).toBe(200)
+})
+
+test('gateway errors do not expose project snippets in logs or in responses', async () => {
+  const original = globalThis.fetch
+  const privateText = 'private project code'
+  globalThis.fetch = async (url, init) => url === GATEWAY
+    ? new Response(privateText, { status: 502 })
+    : original(url, init)
+  const log = spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const { response, text } = await ask()
+    expect(response.status).toBe(502)
+    expect(text).not.toContain(privateText)
+    expect(log).toHaveBeenCalledWith('AI Gateway error', 502)
+    expect(JSON.stringify(log.mock.calls)).not.toContain(privateText)
+    expect(store.get('codi:ai:live:203.0.113.7')).toBe('0')
+  } finally {
+    log.mockRestore()
+  }
 })
 
 test('clips the question, code and history sent to the model', async () => {

@@ -1,5 +1,6 @@
 import { persist } from 'zustand/middleware'
 import { createStore } from 'zustand/vanilla'
+import { storage } from './utils/storage.js'
 
 const genId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -12,6 +13,16 @@ const useHistoryStore = createStore(
       },
       updateHistory: ({ key, value }) => {
         set({ history: { ...get().history, [key]: value } })
+      },
+      // Autosave must never replace a different project when following a link.
+      selectSharedProject: pathname => {
+        const { history } = get()
+        const shared = pathname.slice(1).replace(/%7c/gi, '|').replaceAll('+', '-').replaceAll('/', '_')
+        const legacy = shared.replaceAll('-', '+').replaceAll('_', '/')
+        const matches = item => item.value === shared || item.value === legacy
+        if (history.items.some(item => item.id === history.current && matches(item))) return
+        const current = history.items.find(matches)?.id ?? null
+        if (current !== history.current) set({ history: { ...history, current } })
       },
       updateHistoryItem: ({ value }) => {
         const id = get().history.current || genId()
@@ -60,8 +71,12 @@ const useHistoryStore = createStore(
         if (!newName || prevNameLower === newNameLower) return
 
         const { items, ...history } = get().history
-        const regex = new RegExp(`^${newNameLower}(\\(\\d+\\))?$`)
-        const newNameItems = items.filter(item => item.id !== id && regex.test(item.name.toLocaleLowerCase()))
+        const newNameItems = items.filter(item => {
+          if (item.id === id) return false
+          const name = item.name.toLocaleLowerCase()
+          return name === newNameLower ||
+            (name.startsWith(newNameLower) && /^\(\d+\)$/.test(name.slice(newNameLower.length)))
+        })
         const alreadyExists = newNameItems.length > 0
 
         let name
@@ -90,7 +105,7 @@ const useHistoryStore = createStore(
       },
       clearHistory: () => set({ history: { current: null, items: [] } })
     }),
-    { name: 'history', getHistory: () => window.localStorage.getItem('history') }
+    { name: 'history', storage }
   )
 )
 

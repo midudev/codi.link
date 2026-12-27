@@ -1,8 +1,6 @@
 import { eventBus, EVENTS } from './events-controller.js'
 import { $, $$ } from './utils/dom.js'
-import * as Preview from './utils/WindowPreviewer.js'
 import { BUTTON_ACTIONS } from './constants/button-actions.js'
-import { clearConsole, resetConsoleBadge } from './console.js'
 import { closeLayoutSwitcher, toggleLayoutSwitcher } from './layout-switcher.js'
 
 const $aside = $('aside')
@@ -20,10 +18,6 @@ const SIMPLE_CLICK_ACTIONS = {
     eventBus.emit(EVENTS.DOWNLOAD_USER_CODE)
   },
 
-  [BUTTON_ACTIONS.openIframeTab]: () => {
-    Preview.showPreviewerWindow()
-  },
-
   [BUTTON_ACTIONS.copyToClipboard]: () => {
     eventBus.emit(EVENTS.COPY_CURRENT_CODE_URL)
   },
@@ -34,10 +28,6 @@ const SIMPLE_CLICK_ACTIONS = {
 
   [BUTTON_ACTIONS.openNewInstance]: () => {
     eventBus.emit(EVENTS.OPEN_NEW_INSTANCE)
-  },
-
-  [BUTTON_ACTIONS.clearConsole]: () => {
-    clearConsole()
   },
 
   [BUTTON_ACTIONS.toggleLayoutSwitcher]: () => {
@@ -53,6 +43,7 @@ const SIMPLE_CLICK_ACTIONS = {
 }
 
 const PANEL_LOADERS = {
+  [BUTTON_ACTIONS.showConsoleBar]: () => import('./console.js'),
   [BUTTON_ACTIONS.showHistoryBar]: () => import('./history.js'),
   [BUTTON_ACTIONS.showSkypackBar]: () => import('./skypack.js'),
   [BUTTON_ACTIONS.showSettingsBar]: () => import('./settings.js'),
@@ -78,10 +69,10 @@ const NON_SIMPLE_CLICK_ACTIONS = {
     showAsideBar('#settings')
     $scrollButtons.setAttribute('hidden', '')
   },
-  [BUTTON_ACTIONS.showConsoleBar]: () => {
+  [BUTTON_ACTIONS.showConsoleBar]: panel => {
     showAsideBar('#console')
     $scrollButtons.setAttribute('hidden', '')
-    resetConsoleBadge()
+    panel.resetConsoleBadge()
   },
 
   [BUTTON_ACTIONS.showHistoryBar]: panel => {

@@ -1,11 +1,9 @@
 import { capitalize, copyToClipboard, searchByLine } from './utils/string.js'
 import { decodeCodeFromPath, getEncodedPath, getEncodedString } from './utils/url.js'
 import { isEmptyCode } from './utils/code.js'
-import { downloadUserCode } from './download.js'
 import { getState } from './state.js'
 import { getHistoryState } from './history-store.js'
 import { $ } from './utils/dom.js'
-import { getTranslation } from './utils/translator.js'
 
 class EventBus extends window.EventTarget {
   on (type, listener) {
@@ -66,7 +64,8 @@ export const EVENTS = {
 eventBus.on(
   EVENTS.ADD_SKYPACK_PACKAGE,
   ({ detail: { skypackPackage, url } }) => {
-    const importStatement = `import ${capitalize(skypackPackage).replaceAll('.', '_')} from '${url}';`
+    const name = capitalize(skypackPackage).replaceAll('.', '_').replace(/^(?=\d)/, '_') || '_'
+    const importStatement = `import ${name} from '${url}';`
     const existPackage = searchByLine(jsEditor.getValue(), url)
     if (!existPackage) {
       jsEditor.setValue(`${importStatement}\n${jsEditor.getValue()}`)
@@ -74,11 +73,12 @@ eventBus.on(
   }
 )
 
-eventBus.on(EVENTS.DOWNLOAD_USER_CODE, () => {
+eventBus.on(EVENTS.DOWNLOAD_USER_CODE, async () => {
   const { zipInSingleFile, zipFileName } = getState()
   const { html, css, js } = getCurrentCode()
 
-  downloadUserCode({
+  const { downloadUserCode } = await import('./download.js')
+  await downloadUserCode({
     zipFileName,
     zipInSingleFile,
     htmlContent: html,
@@ -97,12 +97,19 @@ eventBus.on(EVENTS.DRAG_FILE, ({ detail: { content, typeFile } }) => {
   editorByType[typeFile]?.setValue(content)
 })
 
+function clearEditors () {
+  jsEditor.setValue('')
+  cssEditor.setValue('')
+  htmlEditor.setValue('')
+}
+
 eventBus.on(EVENTS.OPEN_NEW_INSTANCE, () => {
   const { html, css, js } = getCurrentCode()
   if (!html && !css && !js) return
 
   const { updateHistory } = getHistoryState()
   updateHistory({ key: 'current', value: null })
+  clearEditors()
 })
 
 eventBus.on(EVENTS.OPEN_EXISTING_INSTANCE, ({ detail: { id, value } }) => {
@@ -118,13 +125,14 @@ eventBus.on(EVENTS.OPEN_EXISTING_INSTANCE, ({ detail: { id, value } }) => {
 eventBus.on(EVENTS.CLEAR_HISTORY, () => {
   const { clearHistory } = getHistoryState()
   clearHistory()
+  clearEditors()
 })
 
 eventBus.on(EVENTS.LOAD_DEMO, ({ detail: { html = '', css = '', js = '' } }) => {
   const previous = getCurrentCode()
   const { updateHistory, updateHistoryItem } = getHistoryState()
 
-  if (!isEmptyCode(previous)) {
+  if (getState().saveLocalstorage && !isEmptyCode(previous)) {
     updateHistoryItem({ value: getEncodedString(previous) })
     updateHistory({ key: 'current', value: null })
   }
@@ -138,10 +146,11 @@ eventBus.on(EVENTS.LOAD_DEMO, ({ detail: { html = '', css = '', js = '' } }) => 
 const COPY_FEEDBACK_MS = 2000
 let copyFeedbackTimer
 
-const showCopySuccess = () => {
+const showCopySuccess = async () => {
   const button = $('[data-action="copy-to-clipboard"]')
   if (!button) return
 
+  const { getTranslation } = await import('./utils/translator.js')
   const language = getState().language
   button.classList.add('is-copied')
   button.setAttribute('aria-label', getTranslation('copied', language))
@@ -149,7 +158,7 @@ const showCopySuccess = () => {
   clearTimeout(copyFeedbackTimer)
   copyFeedbackTimer = setTimeout(() => {
     button.classList.remove('is-copied')
-    button.setAttribute('aria-label', getTranslation('copyClipboard', language))
+    button.setAttribute('aria-label', getTranslation('copyClipboard', getState().language))
   }, COPY_FEEDBACK_MS)
 }
 

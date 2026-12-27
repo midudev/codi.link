@@ -30,7 +30,7 @@ export const formatTable = (data) => {
       data.forEach((item, index) => {
         table += `<tr><td>${index}</td>`
         keys.forEach(key => {
-          const value = item[key]
+          const value = item?.[key]
           table += `<td>${formatValue(value)}</td>`
         })
         table += '</tr>'
@@ -59,7 +59,13 @@ export const formatTable = (data) => {
   return table
 }
 
-export const formatValue = (value, indentLevel = 0) => {
+export const formatValue = (value, indentLevel = 0, seen = new WeakSet()) => {
+  if (indentLevel > 20) return '…'
+  if (value !== null && typeof value === 'object') {
+    if (seen.has(value)) return '<span>[Circular]</span>'
+    seen.add(value)
+  }
+  const nested = item => formatValue(item, indentLevel + 1, seen)
   const indent = '  '.repeat(indentLevel)
 
   if (value === null) {
@@ -92,7 +98,7 @@ export const formatValue = (value, indentLevel = 0) => {
     let result = '[\n'
 
     value.forEach((item, index) => {
-      result += `${indent}  ${formatValue(item, indentLevel + 1)}`
+      result += `${indent}  ${nested(item)}`
       if (index < value.length - 1) result += ','
       result += '\n'
     })
@@ -102,7 +108,7 @@ export const formatValue = (value, indentLevel = 0) => {
   }
 
   if (typeof value === 'object') {
-    if (value && value.type === 'function') {
+    if (value.type === 'function' && typeof value.content === 'string') {
       const fnContent = escapeHtml(value.content)
       const startOfBody = fnContent.indexOf('{')
 
@@ -146,15 +152,15 @@ export const formatValue = (value, indentLevel = 0) => {
       return '<span>[Circular]</span>'
     }
 
-    if (value && value.type === 'regexp') {
+    if (value.type === 'regexp' && typeof value.value === 'string') {
       return `<span class="console-regexp">${escapeHtml(value.value)}</span>`
     }
 
-    if (value && value.type === 'unknown') {
-      return `<span>${escapeHtml(String(value.value))}</span>`
+    if (value.type === 'unknown' && typeof value.value === 'string') {
+      return `<span>${escapeHtml(value.value)}</span>`
     }
 
-    if (value && value.type === 'date') {
+    if (value.type === 'date' && typeof value.value === 'string') {
       const isoString = value.value
       const cleanedString = isoString
         .replace('T', ' ')
@@ -163,15 +169,15 @@ export const formatValue = (value, indentLevel = 0) => {
       return `<span class="console-date">${escapeHtml(cleanedString)}</span>`
     }
 
-    if (value && value.type === 'set') {
-      const short = `Set(${value.size})`
+    if (value.type === 'set' && Array.isArray(value.values)) {
+      const short = `Set(${value.values.length})`
 
-      if (value.size === 0) return `<span>${short} {}</span>`
+      if (value.values.length === 0) return `<span>${short} {}</span>`
 
       let result = `<span>${short} {\n`
 
-      ;(value.values || []).forEach((v, index) => {
-        result += `${indent}  ${formatValue(v, indentLevel + 1)}`
+      value.values.forEach((v, index) => {
+        result += `${indent}  ${nested(v)}`
         if (index < value.values.length - 1) result += ','
         result += '\n'
       })
@@ -183,20 +189,21 @@ export const formatValue = (value, indentLevel = 0) => {
     const isSymbolKey = (k) => typeof k === 'string' && k.startsWith('Symbol(') && k.endsWith(')')
 
     const formatKey = (key) => {
+      if (typeof key !== 'string') return nested(key)
       return (isValidIdentifier(key) || isSymbolKey(key))
         ? `<span class="console-key">${escapeHtml(key)}</span>`
         : `<span class="console-string">"${escapeHtml(key)}"</span>`
     }
 
-    if (value && value.type === 'map') {
-      const short = `Map(${value.size})`
-      if (value.size === 0) return `<span>${short} {}</span>`
+    if (value.type === 'map' && Array.isArray(value.entries) && value.entries.every(Array.isArray)) {
+      const short = `Map(${value.entries.length})`
+      if (value.entries.length === 0) return `<span>${short} {}</span>`
 
       let result = `<span>${short} {\n`
 
-      ;(value.entries || []).forEach(([k, v], index) => {
+      value.entries.forEach(([k, v], index) => {
         const keyFormatted = formatKey(k)
-        const valueFormatted = formatValue(v, indentLevel + 1)
+        const valueFormatted = nested(v)
 
         result += `${indent}  ${keyFormatted} => ${valueFormatted}`
 
@@ -216,7 +223,7 @@ export const formatValue = (value, indentLevel = 0) => {
     keys.forEach((key, index) => {
       const renderedKey = formatKey(key)
 
-      result += `${indent}  ${renderedKey}: ${formatValue(value[key], indentLevel + 1)}`
+      result += `${indent}  ${renderedKey}: ${nested(value[key])}`
 
       if (index < keys.length - 1) result += ','
       result += '\n'
@@ -226,5 +233,5 @@ export const formatValue = (value, indentLevel = 0) => {
     return result
   }
 
-  return String(value)
+  return escapeHtml(String(value))
 }

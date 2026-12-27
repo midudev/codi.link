@@ -2,20 +2,25 @@
 
 /**
  * Function to create a debounce function
- * @param {function} func Function to debounce
- * @param {number} msWait Number of milliseconds to wait before calling function
- * @returns {function} Debounce function
+ * @template {unknown[]} Args
+ * @param {(...args: Args) => void} func Function to debounce
+ * @param {number | (() => number)} msWait Delay in milliseconds, evaluated on each call
  */
 export default function debounce (func, msWait) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timeout
 
+  /**
+   * @this {unknown}
+   * @param {Args} args
+   */
   function debounced (...args) {
     const context = this
     clearTimeout(timeout)
     timeout = setTimeout(() => {
       timeout = undefined
       func.apply(context, args)
-    }, msWait)
+    }, typeof msWait === 'function' ? msWait() : msWait)
   }
 
   debounced.cancel = () => {
@@ -23,10 +28,11 @@ export default function debounce (func, msWait) {
     timeout = undefined
   }
 
+  /** @param {Args} args */
   debounced.flush = (...args) => {
     clearTimeout(timeout)
     timeout = undefined
-    func.apply(this, args)
+    func(...args)
   }
 
   return debounced
